@@ -131,11 +131,14 @@ const gnom = p => { const f = fo(p)[0]; return f ? (NB[f] >= 2 ? f : AUTRES) : I
 const couleur = s => { if (s === AUTRES || s === INCONNU) return "#78837c"; let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 360; return `hsl(${h} 55% 36%)`; };
 const ordreF = s => s === AUTRES ? "~1" : s === INCONNU ? "~2" : s;
 
-let S = {date: today(), who: "", counts: {}, extra: {}, pending: {}, fx: {}, fxPending: {}, fo: {}, foPending: {}, rm: {}, rmPending: {}, ns: {}, nsPending: {}, xf: {}, xfPending: {}, allF: 0, inv: {}};
+let S = {date: today(), who: "", counts: {}, extra: {}, pending: {}, fx: {}, fxPending: {}, fo: {}, foPending: {}, rm: {}, rmPending: {}, ns: {}, nsPending: {}, xf: {}, xfPending: {}, allF: 0, inv: {}, zn: {}, znPending: {}};
 try { const x = JSON.parse(localStorage.getItem(KEY) || "null"); if (x) { S = {...S, ...x}; S.date = today(); } } catch (e) {}
 try { const op = localStorage.getItem("op:" + S.date); if (op) S.who = op; } catch (e) {}   // même prénom que l'app consommables
 if (window.self !== window.top) document.getElementById("lien-conso").hidden = true;   // dans la page à onglets, le lien est inutile
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+function appliquerZones(){
+  for (const p of DATA){ if (!p.z0) p.z0 = p.z.slice(); const o = S.zn[p.id]; p.z = o && o.length ? o.slice() : p.z0.slice(); }
+}
 function appliquerReprise(){
   for (const k of Object.keys(S.counts)){ const z = k.split("|")[1]; if (z === "REP" || z === "SB2511") delete S.counts[k]; }   // SB2511 : ancien essai de reprise, ignoré
   const src = S.repSrc; if (!src || !src.rows || src.date >= S.date) return;
@@ -144,6 +147,13 @@ function appliquerReprise(){
     let f = {}; try { f = JSON.parse(row.formats || "{}"); } catch (e) {} const zz = !!f._z, ss = f._s || {}; delete f._z; delete f._s;
     S.counts[ck(REP.c, id)] = {f, s: ss, vrac: Number(row.vrac) || 0, lot: row.lot || "", dlc: row.dlc || "", who: row.compte_par, zero: zz, t: 0, rep: 1};
   }
+}
+function comptagePrecedent(p){   // dernier comptage boulangerie de ce produit (avant aujourd'hui) : {date, c, t}
+  const src = S.repSrc; if (!src || !src.rows || src.date >= S.date) return null;
+  const row = src.rows.find(r => Number(r.cle.split("|")[2]) === p.id); if (!row) return null;
+  let f = {}; try { f = JSON.parse(row.formats || "{}"); } catch (e) {} const zero = !!f._z, s = f._s || {}; delete f._z; delete f._s;
+  const c = {f, s, vrac: Number(row.vrac) || 0, lot: row.lot || "", dlc: row.dlc || "", zero};
+  return compte(c) ? {date: src.date, c, t: total(c, p)} : null;
 }
 async function chargerReprise(){
   if (!SYNC.url || navigator.onLine === false) return;
@@ -232,6 +242,12 @@ function champNb(k, attr, val, step, mode, label){
   <input type="number" inputmode="${mode}" min="0" step="${step}" data-k="${k}" ${attr} value="${val ?? ""}" placeholder="0" aria-label="${esc(label)}">
   <button class="stp" data-st="1" data-for="${k}" ${attr} aria-label="Plus">+</button></span>`;
 }
+function blocPrecedent(z, p, ok){
+  const pr = comptagePrecedent(p); if (!pr) return "";
+  const q = `<b>${fmt(pr.t)} ${UN[p.b]}</b> (inventaire du ${dmy(pr.date)})`;
+  if (z === "SB") return `<div class="hh">Précédent comptage boulangerie : ${q}</div>` + (ok ? "" : `<div class="mini"><button data-garde="${p.id}">Garder le comptage précédent (${fmt(pr.t)} ${UN[p.b]} · ${dmy(pr.date).slice(0, 5)})</button></div>`);
+  return compte(S.counts[ck(REP.c, p.id)]) ? `<div class="hh">Boulangerie ${dmy(pr.date).slice(0, 5)} : ${q} — repris, s'ajoute à cette zone</div>` : "";
+}
 function ligne(z, p){
   const k = ck(z, p.id), c = S.counts[k] || {}, t = total(c, p), ok = compte(c), F = formats(p);
   const rows = F.map(f => `<div class="row"><label>${f.f ? esc(f.f) + " — " : ""}${esc(f.n || "colis")} de ${fmt(f.q)} ${UN[p.b]}${f.l ? `<em>${esc(f.l)}</em>` : ""}</label>
@@ -240,14 +256,14 @@ function ligne(z, p){
   const [sc, sl] = statutP(p, c);
   return `<div class="p ${ok ? "done" : ""} st-${sc}" data-pid="${p.id}"><div class="p-h"><div style="display:flex;gap:10px;align-items:flex-start">${Photos.miniature("mp:" + p.id)}<div><span class="chipf" style="background:${couleur(gnom(p))}">${esc(fo(p)[0] || INCONNU)}</span><div class="p-n">${esc(p.n)}</div>
     <div class="p-c">${esc(p.c)}${p.conf === "basse" ? " · zone à confirmer" : ""}${p.anc ? " · ANCIENNE FICHE HH" : ""}</div>
-    <div class="hh">${stockHH(p) ? "Stock HH : " + fmt(stockHH(p)) + " " + UN[p.b] : "<b>Pas de stock</b> dans HH"}</div></div></div>
+    <div class="hh">${stockHH(p) ? "Stock HH : " + fmt(stockHH(p)) + " " + UN[p.b] : "<b>Pas de stock</b> dans HH"}</div>${blocPrecedent(z, p, ok)}</div></div>
     <div class="p-tot ${ok && !t ? "zero" : ""}" id="tot-${p.id}">${ok ? fmt(t) + " " + UN[p.b] : "—"}</div></div>
     <div style="margin:0 0 6px"><span class="stb ${sc}" id="stb-${p.id}" style="margin-left:0">${sl}</span></div>
     ${rows}
     ${blocFournisseurs(p, k, c)}
     <div class="row"><label>${F.length ? "En vrac / ouvert" : "Quantité"} (${UN[p.b]})</label>
     ${champNb(k, 'data-v="1"', c.vrac, "any", "decimal", "Quantité en " + UN[p.b])}</div>
-    <div class="mini"><button data-zero="${k}">${c.zero ? "✓ Rien en stock" : "Rien en stock"}</button>${lot}<button data-fx="${p.id}">✎ Conditionnements</button><button data-addf="${p.id}">+ Fournisseur</button><button data-fo="${p.id}">⇄ Fournisseur</button><button data-ns="${p.id}">${isNS(p) ? "↩ Remettre en stock" : "✕ Plus stocké"}</button><button data-rm="${p.id}">${(S.rm[p.id] || []).length ? "⚠ À retirer dans HH (" + S.rm[p.id].length + ")" : "⚠ Conditionnement à retirer"}</button><button data-photo="${p.id}">📷 ${Photos.has("mp:" + p.id) ? "Changer la photo" : "Photo"}</button></div></div>`;
+    <div class="mini"><button data-zero="${k}">${c.zero ? "✓ Rien en stock" : "Rien en stock"}</button>${lot}<button data-fx="${p.id}">✎ Conditionnements</button><button data-addf="${p.id}">+ Fournisseur</button><button data-fo="${p.id}">⇄ Fournisseur</button><button data-ns="${p.id}">${isNS(p) ? "↩ Remettre en stock" : "✕ Plus stocké"}</button><button data-zn="${p.id}|${z}">⇄ Changer de zone</button><button data-rm="${p.id}">${(S.rm[p.id] || []).length ? "⚠ À retirer dans HH (" + S.rm[p.id].length + ")" : "⚠ Conditionnement à retirer"}</button><button data-photo="${p.id}">📷 ${Photos.has("mp:" + p.id) ? "Changer la photo" : "Photo"}</button></div></div>`;
 }
 const jjmm = d => d ? d.slice(8, 10) + "/" + d.slice(5, 7) : "—";
 /* rouge : rien saisi · orange : plusieurs fournisseurs et pas tous saisis · vert : un seul fournisseur saisi, ou tous saisis */
@@ -401,6 +417,20 @@ async function validerZone(tout){
     <div class="bar"><a class="btn" href="${esc(r.url)}" target="_blank" rel="noopener">Ouvrir dans Hello Harel</a><button class="btn ghost" id="hhok">Fermer</button></div>`;
   dlg.showModal();
 }
+function ouvrirZn(id, de){
+  const p = PID[id], dlg = $("#dlg"), cur = new Set(p.z), compteIci = compte(S.counts[ck(de, id)]);
+  dlg.innerHTML = `<h2 style="margin:0 0 6px">${esc(p.n)}</h2><p class="sub">Zone actuelle : <b>${esc(ZONES.find(z => z.c === de)?.n || de)}</b>. Le produit passera dans la zone choisie sur tous les téléphones.${compteIci ? " Le comptage déjà saisi aujourd'hui reste enregistré dans l'ancienne zone et s'ajoute au total." : ""}</p>
+    <div class="bar sels"><label>Déplacer vers<select id="zn-n">${ZONES.filter(z => z.c !== de && !cur.has(z.c)).map(z => `<option value="${z.c}">${esc(z.n)}</option>`).join("")}</select></label></div>
+    <div class="bar"><button class="btn" id="zn-ok">Déplacer</button>${p.z.length > 1 ? '<button class="btn ghost" id="zn-ret">Retirer de cette zone</button>' : ""}<button class="btn ghost" id="zn-no">Annuler</button></div>`;
+  dlg.showModal();
+  dlg.onclick = e => { const b = e.target.closest("button"); if (!b) return;
+    if (b.id === "zn-no") return dlg.close();
+    let nz;
+    if (b.id === "zn-ok"){ const v = $("#zn-n").value; if (!v) return toast("Aucune autre zone disponible"); nz = p.z.map(x => x === de ? v : x); }
+    else if (b.id === "zn-ret"){ nz = p.z.filter(x => x !== de); }
+    else return;
+    S.zn[id] = [...new Set(nz)]; S.znPending[id] = 1; appliquerZones(); save(); dlg.close(); envoyerZn(); toast("Zone modifiée : " + p.n); rendre(); };
+}
 function ouvrirRm(id){
   const p = PID[id], dlg = $("#dlg"); let L = (S.rm[id] || []).map(x => ({...x}));
   const noms = [...new Set([...formats(p).map(f => f.n + " de " + fmt(f.q) + " " + UN[p.b]), p.pk].filter(Boolean))];
@@ -477,11 +507,14 @@ document.addEventListener("click", e => {
   else if (b.id === "hhval"){ validerZone(false); }
   else if (b.id === "hhall"){ validerZone(true); }
   else if (b.dataset.addf){ ouvrirXf(Number(b.dataset.addf)); }
+  else if (b.dataset.zn){ const [i, zz] = b.dataset.zn.split("|"); ouvrirZn(Number(i), zz); }
   else if (b.dataset.rm){ ouvrirRm(Number(b.dataset.rm)); }
   else if (b.dataset.fo){ ouvrirFo(Number(b.dataset.fo)); }
   else if (b.dataset.photo){ const p = PID[b.dataset.photo]; Photos.choisir("mp:" + p.id, p.n, S.who); }
   else if (b.id === "ajout"){ ajout = !ajout; rendre(); }
   else if (b.dataset.add){ (S.extra[zone] = S.extra[zone] || []).push(Number(b.dataset.add)); save(); q = ""; ajout = false; rendre(); }
+  else if (b.dataset.garde){ const p = PID[Number(b.dataset.garde)], pr = p && comptagePrecedent(p);
+    if (pr){ majCompte(ck("SB", p.id), c => { c.f = {...pr.c.f}; c.s = {...pr.c.s}; c.vrac = pr.c.vrac; c.lot = pr.c.lot; c.dlc = pr.c.dlc; c.zero = pr.c.zero; }); toast("Comptage du " + dmy(pr.date) + " gardé : " + fmt(pr.t) + " " + UN[p.b]); rendre(); } }
   else if (b.dataset.zero){ const k = b.dataset.zero; majCompte(k, c => { c.zero = !c.zero; if (c.zero){ c.vrac = 0; c.f = {}; c.s = {}; } }); rendre(); }
   else if (b.dataset.lot){ const k = b.dataset.lot, c = S.counts[k] || {};
     const lot = prompt("Numéro de lot (laisser vide si inconnu)", c.lot || ""); if (lot === null) return;
@@ -584,6 +617,13 @@ async function envoyerFx(){
       delete S.fxPending[id]; save(); } catch (e) { return dot("err", "hors ligne — conservé sur ce téléphone"); }
   }
 }
+async function envoyerZn(){
+  if (!SYNC.url) return;
+  for (const id of Object.keys(S.znPending)){
+    try { await appel("ecrire", {cle: "ZN|" + id, date: "ZN", zone: "ZN", produit_id: Number(id), produit: PID[id]?.n, code: PID[id]?.c, formats: JSON.stringify({zn: S.zn[id] || []}), vrac: 0, total: 0, unite: "", lot: "", dlc: "", compte_par: S.who, maj: new Date().toISOString()});
+      delete S.znPending[id]; save(); } catch (e) { return dot("err", "hors ligne — conservé sur ce téléphone"); }
+  }
+}
 async function envoyerRm(){
   if (!SYNC.url) return;
   for (const id of Object.keys(S.rmPending)){
@@ -615,7 +655,7 @@ async function envoyerFo(){
 function envoyer(k){ if (!SYNC.url) return dot("", "local"); S.pending[k] = 1; save(); dot("wait", "à envoyer…"); clearTimeout(envoyer.t); envoyer.t = setTimeout(vider, 2500); }
 async function vider(){
   if (!SYNC.url || navigator.onLine === false) return;
-  await envoyerFx(); await envoyerFo(); await envoyerRm(); await envoyerNs(); await envoyerXf();
+  await envoyerFx(); await envoyerFo(); await envoyerRm(); await envoyerZn(); await envoyerNs(); await envoyerXf();
   for (const k of Object.keys(S.pending)){
     const x = cle(k), c = S.counts[k] || {f: {}, vrac: 0, zero: false};
     try {
@@ -633,6 +673,7 @@ async function pull(){
     for (const row of r.rows || []){
       if (row.cle.startsWith("XF|")){ const id = Number(row.cle.slice(3)); if (!S.xfPending[id] && PID[id]){ try { const v = JSON.parse(row.formats || "{}").xf || []; if (v.length) S.xf[id] = v; else delete S.xf[id]; n++; } catch (e) {} } continue; }
       if (row.cle.startsWith("NS|")){ const id = Number(row.cle.slice(3)); if (!S.nsPending[id] && PID[id]){ try { S.ns[id] = JSON.parse(row.formats || "{}").ns === 1 ? 1 : 0; n++; } catch (e) {} } continue; }
+      if (row.cle.startsWith("ZN|")){ const id = Number(row.cle.slice(3)); if (!S.znPending[id] && PID[id]){ try { const v = (JSON.parse(row.formats || "{}").zn || []).filter(x => ZONES.some(z => z.c === x)); if (v.length) S.zn[id] = v; else delete S.zn[id]; appliquerZones(); n++; } catch (e) {} } continue; }
       if (row.cle.startsWith("RM|")){ const id = Number(row.cle.slice(3)); if (!S.rmPending[id] && PID[id]){ try { const v = JSON.parse(row.formats || "{}").rm || []; if (v.length) S.rm[id] = v; else delete S.rm[id]; n++; } catch (e) {} } continue; }
       if (row.cle.startsWith("FO|")){ const id = Number(row.cle.slice(3)); if (!S.foPending[id] && PID[id]){ try { const v = JSON.parse(row.formats || "{}").fo; if (v) S.fo[id] = v; else delete S.fo[id]; n++; } catch (e) {} } continue; }
       if (row.cle.startsWith("FX|")){ const id = Number(row.cle.slice(3)); if (!S.fxPending[id] && PID[id]){ try { S.fx[id] = JSON.parse(row.formats || "[]"); n++; } catch (e) {} } continue; }
@@ -652,7 +693,7 @@ setTimeout(chargerReprise, 1500);
 
 document.addEventListener("click", e => { const i = e.target.closest(".ph-th"); if (i){ const id = Number(i.dataset.phk.slice(3)); Photos.voir(i.dataset.phk, PID[id]?.n, S.who); } });
 Photos.init(() => { if (document.activeElement?.tagName !== "INPUT" && !document.querySelector("dialog[open]")) rendre(); });
-majWho(); rendre(); pull(); vider();
+appliquerZones(); majWho(); rendre(); pull(); vider();
 if (!S.who) setTimeout(() => $("#who").click(), 300);
 </script>
 </body>
