@@ -148,27 +148,35 @@ function appliquerReprise(){
     S.counts[ck(REP.c, id)] = {f, s: ss, vrac: Number(row.vrac) || 0, lot: row.lot || "", dlc: row.dlc || "", who: row.compte_par, zero: zz, t: 0, rep: 1};
   }
 }
-function comptagePrecedent(p){   // dernier comptage boulangerie de ce produit (avant aujourd'hui) : {date, c, t}
-  const src = S.repSrc; if (!src || !src.rows || src.date >= S.date) return null;
+function comptagePrecedent(p, z){   // dernier inventaire de cette zone (avant aujourd'hui) pour ce produit : {date, c, t}
+  const src = z === "SB" ? (S.prev?.SB || S.repSrc) : S.prev?.[z]; if (!src || !src.rows || src.date >= S.date) return null;
   const row = src.rows.find(r => Number(r.cle.split("|")[2]) === p.id); if (!row) return null;
   let f = {}; try { f = JSON.parse(row.formats || "{}"); } catch (e) {} const zero = !!f._z, s = f._s || {}; delete f._z; delete f._s;
   const c = {f, s, vrac: Number(row.vrac) || 0, lot: row.lot || "", dlc: row.dlc || "", zero};
   return compte(c) ? {date: src.date, c, t: total(c, p)} : null;
 }
+/* Dernier inventaire de chaque zone : une passe complète par jour (60 jours max, du plus récent au plus ancien), puis seulement relecture des dates déjà retenues.
+   La boulangerie (SB) alimente aussi la reprise automatique (S.repSrc). */
 async function chargerReprise(){
   if (!SYNC.url || navigator.onLine === false) return;
-  const lireSB = async d => { const r = await appel("lire", {date: d}); return (r.rows || []).filter(x => x.cle.startsWith(d + "|SB|")); };
   const jour = n => { const t = new Date(S.date + "T12:00:00Z"); t.setUTCDate(t.getUTCDate() - n); return t.toISOString().slice(0, 10); };
+  const lire = async d => { const r = await appel("lire", {date: d}); return (r.rows || []).filter(x => x.cle.startsWith(d + "|")); };
+  const parZone = rows => { const m = {}; for (const x of rows){ const z = x.cle.split("|")[1]; if (ZONES.some(zz => zz.c === z)) (m[z] = m[z] || []).push(x); } return m; };
   try {
-    const borne = S.repSrc?.date || jour(60); let trouve = null;
-    for (let n = 1; n <= 60 && !trouve; n += 8){   // du plus récent au plus ancien, 8 dates en parallèle
-      const dates = []; for (let i = n; i < n + 8 && i <= 60; i++) if (jour(i) >= borne) dates.push(jour(i));
-      if (!dates.length) break;
-      const res = await Promise.all(dates.map(async d => [d, await lireSB(d)]));
-      for (const [d, rows] of res) if (rows.length){ trouve = {date: d, rows}; break; }   // dates triées du plus récent au plus ancien
+    const prev = {...(S.prev || {})};
+    if (S.prevJour !== S.date){
+      const trouve = {};
+      for (let n = 1; n <= 60 && Object.keys(trouve).length < ZONES.length; n += 8){
+        const dates = []; for (let i = n; i < n + 8 && i <= 60; i++) dates.push(jour(i));
+        const res = await Promise.all(dates.map(async d => [d, parZone(await lire(d))]));   // triées du plus récent au plus ancien
+        for (const [d, m] of res) for (const z in m) if (!trouve[z]) trouve[z] = {date: d, rows: m[z]};
+      }
+      Object.assign(prev, trouve); S.prevJour = S.date;
+    } else {
+      for (const d of [...new Set(Object.values(prev).map(x => x.date))].filter(d => d < S.date)){ const m = parZone(await lire(d)); for (const z in prev) if (prev[z].date === d && m[z]) prev[z] = {date: d, rows: m[z]}; }
     }
-    if (!trouve && S.repSrc?.date && S.repSrc.date < S.date) trouve = {date: S.repSrc.date, rows: await lireSB(S.repSrc.date)};   // relit celui déjà retenu (peut avoir été corrigé)
-    if (trouve && trouve.rows.length){ S.repSrc = trouve; appliquerReprise(); save(); rendre(); }
+    S.prev = prev; if (prev.SB) S.repSrc = prev.SB;
+    appliquerReprise(); save(); rendre();
   } catch (e) {}
 }
 const ck = (z, id) => `${S.date}|${z}|${id}`;
@@ -243,10 +251,13 @@ function champNb(k, attr, val, step, mode, label){
   <button class="stp" data-st="1" data-for="${k}" ${attr} aria-label="Plus">+</button></span>`;
 }
 function blocPrecedent(z, p, ok){
-  const pr = comptagePrecedent(p); if (!pr) return "";
-  const q = `<b>${fmt(pr.t)} ${UN[p.b]}</b> (inventaire du ${dmy(pr.date)})`;
-  if (z === "SB") return `<div class="hh">Précédent comptage boulangerie : ${q}</div>` + (ok ? "" : `<div class="mini"><button data-garde="${p.id}">Garder le comptage précédent (${fmt(pr.t)} ${UN[p.b]} · ${dmy(pr.date).slice(0, 5)})</button></div>`);
-  return compte(S.counts[ck(REP.c, p.id)]) ? `<div class="hh">Boulangerie ${dmy(pr.date).slice(0, 5)} : ${q} — repris, s'ajoute à cette zone</div>` : "";
+  const pr = comptagePrecedent(p, z), zn = ZONES.find(x => x.c === z)?.n || z;
+  if (pr){
+    const q = `<b>${fmt(pr.t)} ${UN[p.b]}</b> (inventaire du ${dmy(pr.date)})`;
+    return `<div class="hh">Dernier inventaire de cette zone : ${q}</div>` + (ok ? "" : `<div class="mini"><button data-garde="${p.id}|${z}">Mettre le dernier inventaire (${fmt(pr.t)} ${UN[p.b]} · ${dmy(pr.date).slice(0, 5)})</button></div>`);
+  }
+  const sb = comptagePrecedent(p, "SB");
+  return sb && z !== "SB" && compte(S.counts[ck(REP.c, p.id)]) ? `<div class="hh">Boulangerie ${dmy(sb.date).slice(0, 5)} : <b>${fmt(sb.t)} ${UN[p.b]}</b> — repris, s'ajoute à cette zone</div>` : "";
 }
 function ligne(z, p){
   const k = ck(z, p.id), c = S.counts[k] || {}, t = total(c, p), ok = compte(c), F = formats(p);
@@ -513,8 +524,8 @@ document.addEventListener("click", e => {
   else if (b.dataset.photo){ const p = PID[b.dataset.photo]; Photos.choisir("mp:" + p.id, p.n, S.who); }
   else if (b.id === "ajout"){ ajout = !ajout; rendre(); }
   else if (b.dataset.add){ (S.extra[zone] = S.extra[zone] || []).push(Number(b.dataset.add)); save(); q = ""; ajout = false; rendre(); }
-  else if (b.dataset.garde){ const p = PID[Number(b.dataset.garde)], pr = p && comptagePrecedent(p);
-    if (pr){ majCompte(ck("SB", p.id), c => { c.f = {...pr.c.f}; c.s = {...pr.c.s}; c.vrac = pr.c.vrac; c.lot = pr.c.lot; c.dlc = pr.c.dlc; c.zero = pr.c.zero; }); toast("Comptage du " + dmy(pr.date) + " gardé : " + fmt(pr.t) + " " + UN[p.b]); rendre(); } }
+  else if (b.dataset.garde){ const [i, zz] = b.dataset.garde.split("|"), p = PID[Number(i)], pr = p && comptagePrecedent(p, zz);
+    if (pr){ majCompte(ck(zz, p.id), c => { c.f = {...pr.c.f}; c.s = {...pr.c.s}; c.vrac = pr.c.vrac; c.lot = pr.c.lot; c.dlc = pr.c.dlc; c.zero = pr.c.zero; }); toast("Inventaire du " + dmy(pr.date) + " mis : " + fmt(pr.t) + " " + UN[p.b]); rendre(); } }
   else if (b.dataset.zero){ const k = b.dataset.zero; majCompte(k, c => { c.zero = !c.zero; if (c.zero){ c.vrac = 0; c.f = {}; c.s = {}; } }); rendre(); }
   else if (b.dataset.lot){ const k = b.dataset.lot, c = S.counts[k] || {};
     const lot = prompt("Numéro de lot (laisser vide si inconnu)", c.lot || ""); if (lot === null) return;
