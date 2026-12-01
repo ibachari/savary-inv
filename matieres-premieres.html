@@ -266,7 +266,7 @@ function trier(L){ const c = {nom: (a, b) => a.n.localeCompare(b.n, "fr"), code:
   fo: (a, b) => ordreF(gnom(a)).localeCompare(ordreF(gnom(b)), "fr") || a.n.localeCompare(b.n, "fr")}; return L.slice().sort(c[tri]); }
 function vueZone(){
   const Z = ZONES.find(x => x.c === zone), [a, b] = avancement(zone), tous = membres(zone);
-  const sans = t => String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(), mots = sans(q.trim()), hay = p => sans(p.n + " " + p.c + " " + fo(p).join(" "));
+  const sans = t => String(t).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/œ/g, "oe").replace(/æ/g, "ae").replace(/[^a-z0-9]+/g, " ").trim(), ALIAS = {2: "maizena maisena amidon de mais fecule"}, mots = sans(q), hay = p => sans(p.n + " " + p.c + " " + fo(p).join(" ") + " " + (ALIAS[p.id] || ""));
   let L = tous.filter(p => (!fourn || gnom(p) === fourn) && (!mots || hay(p).includes(mots)));
   let nsL = [];
   if (!mots){ const fait = p => compte(S.counts[ck(zone, p.id)]);

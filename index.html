@@ -43,5 +43,6 @@ T.conso.b.onclick = () => montrer("conso"); T.mp.b.onclick = () => montrer("mp")
 let k = location.hash.slice(1); if (!T[k]) { try { k = localStorage.getItem("onglet"); } catch (e) {} }
 montrer(T[k] ? k : "conso");
 </script>
+<script src="https://savary-hub.paul-5af.workers.dev/tuto.js" data-app="inventaire" data-bottom="80" defer></script>
 </body>
 </html>
