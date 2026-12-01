@@ -110,9 +110,10 @@ const ZONES = [
   {c:"CFN", n:"Chambre froide négative pâtisserie"},
   {c:"U16", n:"Usine 16"}
 ];
-/* Reprise : inventaire de la boulangerie du 25/11, recopié sur le jour courant sous un code de zone à part. Il n'est ni une zone à compter ni écrasable :
-   il s'ajoute (bilan, export, brouillon HH) à ce qui est compté aujourd'hui, boulangerie et pâtisserie comprises. */
-const REP = {c:"SB2511", n:"Boulangerie du 25/11 (reprise)"};
+/* Reprise automatique : le DERNIER inventaire de la boulangerie (zone SB, date la plus récente avant aujourd'hui) est relu tout seul et s'ajoute,
+   sous la zone virtuelle REP, à ce qui est compté aujourd'hui (bilan, export, brouillon HH). Rien n'est écrit dans la table : REP n'est jamais envoyé.
+   Un produit recompté en boulangerie aujourd'hui remplace sa reprise (le nouveau comptage fait foi) ; la pâtisserie ne touche jamais à la reprise. */
+const REP = {c:"REP", n:"Boulangerie — dernier inventaire (reprise)"};
 const ZSUM = [...ZONES, REP];
 const SYNC = {url:"https://n8n.srv994189.hstgr.cloud/webhook/inventaire-mp", token:"6479e2122ab6"};
 const HHW = {url: "https://inventaire-mp-hh.paul-5af.workers.dev", token: "bf30b62e7435b2f81745364f"};   // relais vers Hello Harel : écrit un BROUILLON, ne valide jamais
@@ -135,6 +136,31 @@ try { const x = JSON.parse(localStorage.getItem(KEY) || "null"); if (x) { S = {.
 try { const op = localStorage.getItem("op:" + S.date); if (op) S.who = op; } catch (e) {}   // même prénom que l'app consommables
 if (window.self !== window.top) document.getElementById("lien-conso").hidden = true;   // dans la page à onglets, le lien est inutile
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+function appliquerReprise(){
+  for (const k of Object.keys(S.counts)){ const z = k.split("|")[1]; if (z === "REP" || z === "SB2511") delete S.counts[k]; }   // SB2511 : ancien essai de reprise, ignoré
+  const src = S.repSrc; if (!src || !src.rows || src.date >= S.date) return;
+  for (const row of src.rows){
+    const id = Number(row.cle.split("|")[2]); if (!PID[id] || compte(S.counts[ck("SB", id)])) continue;
+    let f = {}; try { f = JSON.parse(row.formats || "{}"); } catch (e) {} const zz = !!f._z, ss = f._s || {}; delete f._z; delete f._s;
+    S.counts[ck(REP.c, id)] = {f, s: ss, vrac: Number(row.vrac) || 0, lot: row.lot || "", dlc: row.dlc || "", who: row.compte_par, zero: zz, t: 0, rep: 1};
+  }
+}
+async function chargerReprise(){
+  if (!SYNC.url || navigator.onLine === false) return;
+  const lireSB = async d => { const r = await appel("lire", {date: d}); return (r.rows || []).filter(x => x.cle.startsWith(d + "|SB|")); };
+  const jour = n => { const t = new Date(S.date + "T12:00:00Z"); t.setUTCDate(t.getUTCDate() - n); return t.toISOString().slice(0, 10); };
+  try {
+    const borne = S.repSrc?.date || jour(60); let trouve = null;
+    for (let n = 1; n <= 60 && !trouve; n += 8){   // du plus récent au plus ancien, 8 dates en parallèle
+      const dates = []; for (let i = n; i < n + 8 && i <= 60; i++) if (jour(i) >= borne) dates.push(jour(i));
+      if (!dates.length) break;
+      const res = await Promise.all(dates.map(async d => [d, await lireSB(d)]));
+      for (const [d, rows] of res) if (rows.length){ trouve = {date: d, rows}; break; }   // dates triées du plus récent au plus ancien
+    }
+    if (!trouve && S.repSrc?.date && S.repSrc.date < S.date) trouve = {date: S.repSrc.date, rows: await lireSB(S.repSrc.date)};   // relit celui déjà retenu (peut avoir été corrigé)
+    if (trouve && trouve.rows.length){ S.repSrc = trouve; appliquerReprise(); save(); rendre(); }
+  } catch (e) {}
+}
 const ck = (z, id) => `${S.date}|${z}|${id}`;
 let view = "home", zone = null, filtre = "tous", q = "", ajout = false, tab = "inv", fourn = "", tri = "fo", origine = "";
 const formats = p => S.fx[p.id] || p.f;
@@ -334,6 +360,7 @@ function ouvrirFx(id){
 /* conditionnement pas stocké / pas bon : à retirer de la fiche produit dans HH au moment de valider l'inventaire */
 /* Comptages remplis d'une zone → relais → brouillon d'inventaire HH (jamais validé). Un produit compté dans plusieurs zones est envoyé avec la somme. */
 function payloadZone(z){
+  appliquerReprise();
   const produits = [], avert = [];
   for (const p of (z ? membres(z) : DATA)){
     if (z ? !compte(S.counts[ck(z, p.id)]) : !ZSUM.some(zz => compte(S.counts[ck(zz.c, p.id)]))) continue;
@@ -484,6 +511,7 @@ $("#date").onchange = e => { S.date = e.target.value || today(); save(); pull();
 
 /* ---------- bilan et export ---------- */
 function lignesBilan(){
+  appliquerReprise();
   const par = {};
   for (const k in S.counts){ const x = cle(k); if (x.d !== S.date || x.z === "ATT" || !x.p || !compte(S.counts[k])) continue;
     const c = S.counts[k], r = par[x.id] = par[x.id] || {p: x.p, t: 0, zones: {}, lots: [], items: []};
@@ -502,7 +530,7 @@ function bilan(){
   <div class="card"><div class="bar"><button class="btn" id="csv">Télécharger le CSV d'import Hello Harel</button><button class="btn ghost" id="csv2">Détail par zone (CSV)</button><button class="btn ghost" id="csv5">Fournisseurs à ajouter au catalogue d'achat HH (CSV)</button><button class="btn ghost" id="csv4">Conditionnements à retirer dans HH (CSV)</button><button class="btn ghost" id="csv3">Arrivages reçus à rentrer (CSV)</button></div>
   <p class="sub">Dans Hello Harel : Stock › Inventaires › créer l'inventaire, « Importer », choisir ce fichier. Les produits présents dans deux zones sont additionnés.</p></div>
   <div class="bar sels"><label>Zone<select id="sel-bz"><option value="">Toutes les zones</option>${opts(ZONES.map(z => [z.c, z.n]), bz)}</select></label></div>
-  <div class="card"><table><tr><th>Produit</th><th class="n">Total</th><th>Par zone</th></tr>${L.map(r => `<tr><td>${esc(r.p.n)}</td><td class="n">${fmt(r.t)} ${UN[r.p.b]}</td><td>${Object.entries(r.zones).map(([z, t]) => `${z === REP.c ? "SB 25/11" : z} ${fmt(t)}`).join(" · ")}</td></tr>`).join("") || `<tr><td colspan="3">Rien de compté à cette date.</td></tr>`}</table></div>`;
+  <div class="card"><table><tr><th>Produit</th><th class="n">Total</th><th>Par zone</th></tr>${L.map(r => `<tr><td>${esc(r.p.n)}</td><td class="n">${fmt(r.t)} ${UN[r.p.b]}</td><td>${Object.entries(r.zones).map(([z, t]) => `${z === REP.c ? "SB " + dmy(S.repSrc?.date).slice(0, 5) : z} ${fmt(t)}`).join(" · ")}</td></tr>`).join("") || `<tr><td colspan="3">Rien de compté à cette date.</td></tr>`}</table></div>`;
 }
 const champ = c => `"${String(c ?? "").replace(/"/g, '""')}"`;
 function telecharger(nom, lignes){
@@ -534,6 +562,7 @@ document.addEventListener("click", e => {
         out.push([x.d, x.p.c, x.p.n, a[2], a[1], UN[x.p.b], a[4], a[6], a[5], c.s[kk], c.who || ""]); } }
     telecharger("arrivages-a-rentrer-" + S.date + ".csv", out);
   } else if (e.target.id === "csv2"){
+    appliquerReprise();
     const out = [["Date","Zone","Code","Produit","Unité","Quantité","Lot","DLC","Compté par"]];
     for (const k in S.counts){ const x = cle(k); if (x.d !== S.date || x.z === "ATT" || !x.p || !compte(S.counts[k])) continue; const c = S.counts[k];
       out.push([x.d, ZSUM.find(z => z.c === x.z)?.n, x.p.c, x.p.n, UN[x.p.b], total(c, x.p), c.lot || "", c.dlc || "", c.who || ""]); }
@@ -607,6 +636,7 @@ async function pull(){
       if (row.cle.startsWith("RM|")){ const id = Number(row.cle.slice(3)); if (!S.rmPending[id] && PID[id]){ try { const v = JSON.parse(row.formats || "{}").rm || []; if (v.length) S.rm[id] = v; else delete S.rm[id]; n++; } catch (e) {} } continue; }
       if (row.cle.startsWith("FO|")){ const id = Number(row.cle.slice(3)); if (!S.foPending[id] && PID[id]){ try { const v = JSON.parse(row.formats || "{}").fo; if (v) S.fo[id] = v; else delete S.fo[id]; n++; } catch (e) {} } continue; }
       if (row.cle.startsWith("FX|")){ const id = Number(row.cle.slice(3)); if (!S.fxPending[id] && PID[id]){ try { S.fx[id] = JSON.parse(row.formats || "[]"); n++; } catch (e) {} } continue; }
+      { const zc = row.cle.split("|")[1]; if (zc !== "ATT" && !ZONES.some(zz => zz.c === zc)) continue; }   // REP est virtuel ; les autres codes inconnus sont ignorés
       const loc = S.counts[row.cle]; if (S.pending[row.cle] || (loc && (loc.t || 0) >= Date.parse(row.maj || 0))) continue;
       let f = {}; try { f = JSON.parse(row.formats || "{}"); } catch (e) {} const zz = !!f._z, ss = f._s || {}; delete f._z; delete f._s;
       S.counts[row.cle] = {f, s: ss, vrac: Number(row.vrac) || 0, lot: row.lot || "", dlc: row.dlc || "", who: row.compte_par, zero: zz, t: Date.parse(row.maj) || 0};
@@ -617,6 +647,8 @@ async function pull(){
 }
 window.addEventListener("online", vider);
 setInterval(() => { if (document.visibilityState === "visible") { vider(); pull(); } }, 30000);
+setInterval(() => { if (document.visibilityState === "visible") chargerReprise(); }, 600000);
+setTimeout(chargerReprise, 1500);
 
 document.addEventListener("click", e => { const i = e.target.closest(".ph-th"); if (i){ const id = Number(i.dataset.phk.slice(3)); Photos.voir(i.dataset.phk, PID[id]?.n, S.who); } });
 Photos.init(() => { if (document.activeElement?.tagName !== "INPUT" && !document.querySelector("dialog[open]")) rendre(); });
