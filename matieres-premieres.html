@@ -180,7 +180,7 @@ async function chargerReprise(){
   } catch (e) {}
 }
 const ck = (z, id) => `${S.date}|${z}|${id}`;
-let view = "home", zone = null, filtre = "tous", q = "", ajout = false, tab = "inv", fourn = "", tri = "fo", origine = "";
+let view = "home", zone = null, filtre = "tous", q = "", ajout = false, tab = "inv", fourn = "", tri = "cat", origine = "";
 const formats = p => S.fx[p.id] || p.f;
 /* fournisseurs d'un produit : celui choisi sur place passe en premier (les autres restent listés) */
 const fo = p => { const c = S.fo?.[p.id], b = fournisseursOrdre(p); return c ? [c, ...b.filter(x => x !== c)] : b; };
@@ -318,9 +318,30 @@ function lignePend(p, x){
 }
 function fournisseursZone(L){ const m = {}; L.forEach(p => m[gnom(p)] = (m[gnom(p)] || 0) + 1); return Object.entries(m).sort((a, b) => ordreF(a[0]).localeCompare(ordreF(b[0]), "fr")); }
 const opts = (L, cur) => L.map(([v, l]) => `<option value="${esc(v)}" ${v === cur ? "selected" : ""}>${esc(l)}</option>`).join("");
-const TRIS = [["fo", "Par fournisseur"], ["nom", "Nom A → Z"], ["code", "Code"], ["st", "Stock HH décroissant"]];
+/* Catégories d'ingrédients (tri « Par catégorie ») : première règle qui correspond au nom (sans accents), dans l'ordre d'affichage. */
+const CATS = [
+  ["Boissons", /vittel|\b(pellegrino|coca|oasis|orangina|fuzetea|ice tea|jus|eau|schweppes|limonade|soda|sirop)\b/],
+  ["Chocolat & cacao", /\b(chocolat|cacao|gianduja|nibs|couverture|schokinag|barry|callebaut)\b|pain chocolat/],
+  ["Légumes & herbes", /\b(tomate|tomates|tom|carotte|aubergine|courgette|salade|sal|concombre|poivron|persil|celeri|epinard|oignon(?! frit)|oignons|echalotes|ciboulette|cerfeuil|aneth|basilic|menthe|coriandre|verveine|champignon|forestier|batavia|roquette|sucrine|iceberg|mini)\b|pomme de terre/],
+  ["Huiles, sauces & condiments", /\b(huile|sauce|moutarde|ketchup|mayonnaise|vinaigre|vinaigrette|cornichon|pesto|olive|olives|caesar|barbecue)\b|creme vinaigre|oignon frit/],
+  ["Épices & arômes", /\b(epice|epices|cannelle|curry|paprika|origan|gingembre|vanille|matcha|the|curcuma|poivre|piment|muscade|safran|arome|ail|laurier|thym|romarin|estragon)\b/],
+  ["Charcuterie & viandes", /\b(jambon|lardon|lardons|chorizo|rosette|pastrami|boeuf|poulet|porc|viande|saucisse|roti|thon|echine)\b/],
+  ["Fruits & purées", /\b(puree|fruit|fruits|abricot|abricots|figue|cranberries|framboise|citron|orange|pomme|poire|banane|raisin|griotte|mangue|fraise|rhubarbe|litchi|passion|clementine|marron|confit|confits|pruneau|cerise|peche|ananas|kiwi|myrtille|cassis)\b/],
+  ["Levures & texturants", /levure|chimique|tradextra|\b(baking|pectine|gelatine|gomme|galligum|agar|novation|ameliorant|enzymes|acide|fipure|fibre|komplet|trennemulsion|emulsion|colorant|glacage|gelifiant|stabilisant|bicarbonate)\b/],
+  ["Produits laitiers & œufs", /\b(lait|creme|beurre|oeuf|oeufs|mascarpone|philadelphia|fromage|emmental|cheddar|parmesan|feta|chevre|mozzarella|tomme|moret|tost|comte|jaune d oeuf|blanc oeuf|yaourt|ricotta|raclette|gruyere)\b/],
+  ["Fruits secs, pralinés & pâtes", /\b(noisette|noisettes|amande|amandes|pistache|noix|pecan|pignon|praline|nougat|calisson|coco|cerneau|cerneaux|caraque|speculoos)\b|pate de (noisette|pistache|sesame|praline)/],
+  ["Sucres & édulcorants", /\b(sucre|cassonade|vergeoise|glucose|trimoline|miel|inuline|dextrose|fondant|isomalt|sorbitol)\b/],
+  ["Farines, céréales & graines", /\b(farine|semoule|amidon|son|flocons|gruau|malt|sesame|tournesol|courges|lin|graines|mais|avoine)\b/],
+  ["Épicerie", /\b(penne|spaghetti|pates|riz|basmati|wrap|sel|baton|perle)\b/],
+];
+const CAT_ORDRE = [...CATS.map(c => c[0]), "Autres"];
+const catNorm = t => String(t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/œ/g, "oe").replace(/æ/g, "ae").replace(/[^a-z0-9]+/g, " ").trim();
+const categorie = p => { const n = catNorm(p.n.replace(/^ancienne fiche\s*-\s*/i, "")); for (const [c, re] of CATS) if (re.test(n)) return c; return "Autres"; };
+
+const TRIS = [["cat", "Par catégorie"], ["fo", "Par fournisseur"], ["nom", "Nom A → Z"], ["code", "Code"], ["st", "Stock HH décroissant"]];
 function trier(L){ const c = {nom: (a, b) => a.n.localeCompare(b.n, "fr"), code: (a, b) => String(a.c).localeCompare(String(b.c), "fr", {numeric: true}), st: (a, b) => stockHH(b) - stockHH(a) || a.n.localeCompare(b.n, "fr"),
-  fo: (a, b) => ordreF(gnom(a)).localeCompare(ordreF(gnom(b)), "fr") || a.n.localeCompare(b.n, "fr")}; return L.slice().sort(c[tri]); }
+  fo: (a, b) => ordreF(gnom(a)).localeCompare(ordreF(gnom(b)), "fr") || a.n.localeCompare(b.n, "fr"),
+  cat: (a, b) => CAT_ORDRE.indexOf(categorie(a)) - CAT_ORDRE.indexOf(categorie(b)) || a.n.localeCompare(b.n, "fr")}; return L.slice().sort(c[tri]); }
 function vueZone(){
   const Z = ZONES.find(x => x.c === zone), [a, b] = avancement(zone), tous = membres(zone);
   const sans = t => String(t).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/œ/g, "oe").replace(/æ/g, "ae").replace(/[^a-z0-9]+/g, " ").trim(), ALIAS = {2: "maizena maisena amidon de mais fecule"}, mots = sans(q), hay = p => sans(p.n + " " + p.c + " " + fo(p).join(" ") + " " + (ALIAS[p.id] || ""));
@@ -337,15 +358,16 @@ function vueZone(){
     ajoutL = trier(DATA.filter(p => !LIENS[p.id] && !dans.has(p.id) && (!mots || hay(p).includes(mots)) && (!fourn || gnom(p) === fourn) && (!origine || p.z.includes(origine)))).slice(0, 40); }
   const fz = fournisseursZone(ajout ? DATA : tous);
   let corps = "";
-  const parF = A => { const g = {}; A.forEach(p => (g[gnom(p)] = g[gnom(p)] || []).push(p));
+  const grp = p => tri === "cat" ? categorie(p) : gnom(p);
+  const parF = A => { const g = {}; A.forEach(p => (g[grp(p)] = g[grp(p)] || []).push(p));
     return Object.keys(g).map(f => `<div class="grp" style="border-top-color:${couleur(f)};color:${couleur(f)}"><span>${esc(f)}</span><small>${g[f].length} produit(s)</small></div>${g[f].map(p => ligne(zone, p)).join("")}`).join(""); };
   const fait = p => compte(S.counts[ck(zone, p.id)]);
   if (mots) corps = [...L.filter(p => !fait(p)), ...L.filter(fait)].map(p => ligne(zone, p)).join("");   // recherche : non saisis d'abord
   else if (filtre === "tous" || filtre === "tout"){ const nonF = L.filter(p => !fait(p)), faits = L.filter(fait);
-    const rangee = A => tri === "fo" ? parF(A) : A.map(p => ligne(zone, p)).join("");
+    const rangee = A => tri === "fo" || tri === "cat" ? parF(A) : A.map(p => ligne(zone, p)).join("");
     corps = (nonF.length ? `<div class="grp prio"><span>À saisir</span><small>${nonF.length} produit(s) pas encore saisis</small></div>${rangee(nonF)}` : "")
       + (faits.length ? `<div class="grp prio ok"><span>Déjà saisis</span><small>${faits.length} produit(s)</small></div>${rangee(faits)}` : ""); }
-  else corps = tri === "fo" ? parF(L) : L.map(p => ligne(zone, p)).join("");
+  else corps = tri === "fo" || tri === "cat" ? parF(L) : L.map(p => ligne(zone, p)).join("");
   if (nsL.length) corps += `<div class="grp" style="border-top-color:#78837c;color:#78837c"><span>Plus stockés / anciennes fiches</span><small>${nsL.length} produit(s)</small></div>${nsL.map(p => ligne(zone, p)).join("")}`;
   const avait = document.activeElement?.id === "q", pos = avait ? document.activeElement.selectionStart : 0;   // le focus doit survivre au redessin
   $("#main").innerHTML = `<div class="bar"><button class="btn ghost" id="back">‹ Zones</button><h1 style="margin:0;font-size:22px">${esc(Z.n)}</h1><span class="p-c">${a} / ${b}</span></div>
