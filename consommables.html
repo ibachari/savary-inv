@@ -260,7 +260,8 @@ body.bl-on{padding-bottom:0}
   </section>
 
   <div class="tools">
-    <div class="search"><span aria-hidden="true" style="opacity:.45">⌕</span><input id="q" type="search" placeholder="Produit, fournisseur ou code…" autocomplete="off"></div>
+    <div class="search"><span aria-hidden="true" style="opacity:.45">⌕</span><input id="q" type="search" placeholder="Ex. : gobelet colis 1000, gant hygiène, moule zone D…" autocomplete="off"></div>
+    <select id="csel" aria-label="Catégorie" style="min-height:44px;font-size:14px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);max-width:100%"></select>
     <button class="toggle" id="only" aria-pressed="false">Reste à compter</button>
     <button class="toggle" id="repinv" hidden title="Rouvre l'inventaire précédent pour le terminer : tout ce qui est déjà compté revient, la suite s'enregistre sur la même date">↩ Reprendre l'inventaire précédent</button>
     <button class="toggle" id="repall" title="Remplit les produits pas encore comptés avec leur dernier comptage">↺ Reprendre le dernier inventaire</button>
@@ -464,6 +465,7 @@ function setCatalogue(prods, zones){
             h: p.h || "", f: p.f || "", st: p.st == null || p.st === "" ? null : Number(p.st), un: p.un || "",
             vu: p.vu !== false, min: p.min == null || p.min === "" ? null : Number(p.min)};
   });
+  PRODUCTS.forEach(p => p.ct = categorieDe(p));
   if (zones && zones.length) ZONES = zones.filter(z => z && z.c && norm(z.c) !== "code");
   SEC = {};
   ZONES.forEach(z => SEC[z.c] = z);
@@ -781,14 +783,54 @@ function rangerAuto(){
   if (faits.length) toast(faits.length + " produit(s) rangé(s) dans leur zone : " + faits.slice(0, 2).join(" ; "));
 }
 
+/* ---------- catégories et recherche intelligente ---------- */
+const CATS = [
+  ["Gants, charlottes & vêtements jetables", /gant|charlotte|surchauss|blouse|combinaison|tablier|cache.?barbe|masque|kit visiteur|mocassin|poches? jetable/],
+  ["Nettoyage & désinfection", /nettoy|d[ée]sinf|d[ée]tergent|d[ée]capant|d[ée]tartrant|lessive|liquide vaisselle|vaisselle|lavette|[ée]ponge|spirale|brosse|balai|raclette|manche|pastille|gel |gha|lingette|lotion|tablette linge|spray|pulv[ée]ris|javel|bionym|dkap|dkal|degraiss|d[ée]graiss|plongy|klean|multi.?des|deterquat|gel wc|grattoir|distrib|savon|adoucisseur|sel pour/],
+  ["Papier essuyage, hygiène & sacs poubelle", /papier toilette|essuyage|sac poubelle|sacs poubelle|sp 150|poubelle|toilet|mouchoir/],
+  ["Moules & ustensiles de cuisson", /moule|tph|cadre|grille inox|plaque (?:or|alu)|cagette|bac de r[ée]tention|palette|pani.?tourte|marquis|baronnet|octo|nordia|golden/],
+  ["Papiers de cuisson & intercalaires", /papier (?:sulfuris|cuisson|ingraiss|mousseline|plissé|plisse|de calage|calage)|sulfuris|intercalaire|toile de|bobine papier|papier\./],
+  ["Gobelets, bols & contenants", /gobelet|bol |bol$|bouteil|flacon|couv(?:ercle)? ?gobelet|couvercle|porte gobelet|pot |barquette|verrine|contenant|bocal|ramequin/],
+  ["Boîtes pâtissières & cartons", /bo[iî]te|carton|fond carton|packaging individuel|boites? [àa] part|bp\d|gallia|d20|a1[0-9]|cadre carton|lebhar|couvercle (?:apet|blanc)|b\.int|coffret/],
+  ["Sacs & sachets", /sac |sacs|sachet|balluchon|croissant|kraft brun poign|housse|poche/],
+  ["Films, rubans & étiquettes", /film|ruban|[ée]tiquette|adh[ée]sif|rond simple face|languette|feuilles? a4|navigator|papier a4/],
+  ["Papeterie & divers", /./]
+];
+function categorieDe(p){ const t = (p.n + " " + (p.f || "")).toLowerCase(); return (CATS.find(c => c[1].test(t)) || CATS[CATS.length - 1])[0]; }
+const CAT_ORDRE = CATS.map(c => c[0]);
+const sansAccent = s => String(s == null ? "" : s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+/* synonymes : un mot cherché en couvre d'autres (boîte = carton = coffret, etc.) */
+const SYN = {boite:["boite","carton","coffret"], carton:["carton","boite"], sac:["sac","sachet","poche"], sachet:["sachet","sac"], gobelet:["gobelet","verre","couvercle gobelet"],
+  gant:["gant","gants"], moule:["moule","tph","ramequin","cocotte"], film:["film","etirable"], etiquette:["etiquette","etiq"], papier:["papier","sulfurise","cuisson"],
+  hygiene:["hygiene","nettoy","desinf","gant","charlotte","blouse"], nettoyage:["nettoy","desinf","detergent","brosse","eponge","lavette"], poubelle:["poubelle","sac poubelle"],
+  colis:["colis","carton","lot"], lot:["lot","colis"], rack:["rack"], reserve:["reserve","e"], entrepot:["rack","a","b","c","d"], emballage:["emballage"], bureau:["bureau"]};
+const ZONE_MOTS = {rdc:["a","b","c","d"], reserve:["e"], hygiene:["f"], "r+1":["aa","bb","cc","dd"], etage:["aa","bb","cc","dd"]};
+function texteProduit(p){
+  const z = [p.z1, p.z2].filter(Boolean), zl = z.map(c => (SEC[c] && SEC[c].l) || "").join(" ");
+  return sansAccent([p.n, p.f, p.h, p.s, p.ct, "zone " + z.join(" "), zl, "colis de " + p.u, p.u + " unites", p.un].filter(Boolean).join(" "));
+}
+function correspond(p, q){
+  const t = p.ht || (p.ht = texteProduit(p));
+  return q.every(mot => {
+    if (mot[0] === "@") return z2(p, mot.slice(1));
+    if (ZONE_MOTS[mot]) return ZONE_MOTS[mot].some(c => z2(p, c));
+    const alts = SYN[mot] || [mot];
+    return alts.some(a => t.includes(a));
+  });
+}
+const z2 = (p, c) => sansAccent(p.z1) === c || sansAccent(p.z2 || "") === c;
+let catFiltre = "";
+
 /* ---------- liste ---------- */
 function visible(){
   // En cherchant un produit depuis une zone, on le trouve même s'il est rangé ailleurs :
   // le compter ici le range dans cette zone (voir set()).
   let items = (query && sector) ? PRODUCTS.filter(inService) : scope();
   if (onlyTodo) items = items.filter(p => !isCounted(p.k));
-  if (query){ const q = query.toLowerCase(); items = items.filter(p => (p.n + " " + p.f + " " + p.h).toLowerCase().includes(q)); }
-  return items;
+  if (catFiltre) items = items.filter(p => p.ct === catFiltre);
+  if (query){ const brut = sansAccent(query).split(/[\s,;]+/).filter(Boolean), q = [];
+    for (let i = 0; i < brut.length; i++){ if (brut[i] === "zone" && brut[i + 1]) q.push("@" + brut[++i]); else q.push(brut[i]); } items = items.filter(p => correspond(p, q)); }
+  return items.slice().sort((a, b) => CAT_ORDRE.indexOf(a.ct) - CAT_ORDRE.indexOf(b.ct) || a.n.localeCompare(b.n, "fr", {sensitivity:"base"}));
 }
 function render(){
   const items = scope();
@@ -808,11 +850,13 @@ function render(){
   $("#tout").hidden = !caches;
 
   const list = visible();
+  let dernierCt = null;
   $("#list").innerHTML = list.length ? list.map(p => {
+    const entete = p.ct !== dernierCt ? (dernierCt = p.ct, `<h3 class="cat-h" style="margin:14px 2px 2px;font:600 13px 'IBM Plex Mono',monospace;color:var(--ink-2);text-transform:uppercase;letter-spacing:.04em">${p.ct} <span style="font-weight:400">· ${list.filter(x => x.ct === p.ct).length}</span></h3>`) : "";
     const r = rec(p.k), t = totalUnits(p), hors = r.e && r.e !== p.z1 && r.e !== p.z2;
     const cls = hors ? "moved" : (r.z ? "zeroed" : (isCounted(p.k) ? "counted" : ""));
     const alt = [p.z1, p.z2].filter(x => x && x !== sector)[0];
-    return `<article class="row ${cls}" data-k="${p.k}">
+    return entete + `<article class="row ${cls}" data-k="${p.k}">
       <div class="id">${Photos.miniature(Photos.cle("c", p.k), 'style="float:left;margin:0 10px 0 0"')}<div class="name">${p.n}</div>
         ${p.f ? `<div class="four">${p.f}</div>` : ""}
         <div class="meta">${p.s} · ${nf(p.u)} u./colis · zone ${p.z1}${p.z2 ? "/"+p.z2 : ""}${sector && p.z1 !== sector && p.z2 !== sector ? ` · <em>ailleurs : compter ici le range en ${sector}</em>` : ""}${hors ? ` · <b>trouvé en ${r.e}</b>` : (alt && sector ? ` · <em>aussi ${alt}</em>` : "")}</div>
@@ -836,6 +880,7 @@ function render(){
   renderPlan();
   majZsel();
   majRepinv();
+  majCsel();
   const total = PRODUCTS.filter(inService);
   $("#b-main").textContent = total.filter(p => isCounted(p.k)).length + " / " + total.length + " produits comptés";
   $("#b-sub").textContent = "inventaire du " + frDate() + (sync.msg ? " · " + sync.msg : "");
@@ -955,6 +1000,14 @@ $("#zsel").addEventListener("change", e => {
   if (L) level = L.id;
   render();
 });
+
+function majCsel(){
+  const sel = $("#csel"); if (!sel) return;
+  const base = (sector ? PRODUCTS.filter(inService).filter(p => p.z1 === sector || p.z2 === sector) : PRODUCTS.filter(inService));
+  const n = {}; base.forEach(p => n[p.ct] = (n[p.ct] || 0) + 1);
+  sel.innerHTML = `<option value="">Toutes les catégories (${base.length})</option>` + CAT_ORDRE.filter(c => n[c]).map(c => `<option value="${c}"${c === catFiltre ? " selected" : ""}>${c} (${n[c]})</option>`).join("");
+}
+$("#csel").addEventListener("change", e => { catFiltre = e.target.value; render(); });
 $("#allzones").addEventListener("click", () => { sector = null; render(); });
 $("#autres").addEventListener("click", () => { sector = sector === "Autres" ? null : "Autres"; render(); });
 $("#q").addEventListener("input", e => { query = e.target.value; render(); });
