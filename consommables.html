@@ -740,11 +740,16 @@ function syncLabel(){
    - produit « à classer » qui a déjà une 2e zone -> cette zone (ex. réserve E) ;
    - le reste (moules hors zone, produits tout juste ajoutés) reste dans « Hors plan »
      jusqu'à ce qu'on le place : la zone choisie devient alors sa zone pour les inventaires suivants. */
+let hygFait = false;
 function rangerAuto(){
   const faits = [];
+  /* Le regroupement de tout l'hygiène en salle F ne se fait qu'une fois par appareil :
+     ensuite, un placement choisi à la main l'emporte. */
+  const hygUneFois = !hygFait && !localStorage.getItem("rangerHyg:v1");
+  hygFait = true; try { localStorage.setItem("rangerHyg:v1", "1"); } catch (e) {}
   PRODUCTS.forEach(p => {
     let c = null;
-    if (p.s === "Hygiène" && p.z1 !== "F") c = "F";
+    if (p.s === "Hygiène" && p.z1 !== "F" && (hygUneFois || p.z1 === "Autres")) c = "F";
     else if (p.z1 === "Autres" && p.z2 && p.z2 !== "Autres") c = p.z2;
     if (!c) return;
     faits.push(p.n + " : " + p.z1 + " → " + c);
@@ -757,7 +762,9 @@ function rangerAuto(){
 
 /* ---------- liste ---------- */
 function visible(){
-  let items = scope();
+  // En cherchant un produit depuis une zone, on le trouve même s'il est rangé ailleurs :
+  // le compter ici le range dans cette zone (voir set()).
+  let items = (query && sector) ? PRODUCTS.filter(inService) : scope();
   if (onlyTodo) items = items.filter(p => !isCounted(p.k));
   if (query){ const q = query.toLowerCase(); items = items.filter(p => (p.n + " " + p.f + " " + p.h).toLowerCase().includes(q)); }
   return items;
@@ -787,7 +794,7 @@ function render(){
     return `<article class="row ${cls}" data-k="${p.k}">
       <div class="id">${Photos.miniature(Photos.cle("c", p.k), 'style="float:left;margin:0 10px 0 0"')}<div class="name">${p.n}</div>
         ${p.f ? `<div class="four">${p.f}</div>` : ""}
-        <div class="meta">${p.s} · ${nf(p.u)} u./colis · zone ${p.z1}${p.z2 ? "/"+p.z2 : ""}${hors ? ` · <b>trouvé en ${r.e}</b>` : (alt && sector ? ` · <em>aussi ${alt}</em>` : "")}</div>
+        <div class="meta">${p.s} · ${nf(p.u)} u./colis · zone ${p.z1}${p.z2 ? "/"+p.z2 : ""}${sector && p.z1 !== sector && p.z2 !== sector ? ` · <em>ailleurs : compter ici le range en ${sector}</em>` : ""}${hors ? ` · <b>trouvé en ${r.e}</b>` : (alt && sector ? ` · <em>aussi ${alt}</em>` : "")}</div>
         ${p.z1 === "Autres" ? `<div class="mini" style="margin-top:6px"><button data-act="flag" style="border:1px solid var(--signal);background:var(--card);border-radius:8px;font-size:12px;padding:7px 10px;min-height:36px">📍 À situer : où est-il ?</button></div>` : ""}</div>
       <div class="stepper">
         <button data-act="dec" aria-label="Retirer un colis">−</button>
@@ -814,6 +821,17 @@ function render(){
 
 /* ---------- saisie ---------- */
 function set(k, patch){
+  /* Un produit compté dans une zone qui n'est pas la sienne y est rangé tout de suite. */
+  if (sector && ("c" in patch || "l" in patch || "z" in patch)){
+    const p = PRODUCTS.find(x => x.k === k);
+    if (p && p.z1 !== sector && p.z2 !== sector && ZONES_PLAN.includes(sector)){
+      const avant = p.z1;
+      p.z1 = sector;
+      if (!SEC[sector]) SEC[sector] = {c: sector, l: "Zone " + sector, n: "Autres"};
+      modifier({action: "zone", n: p.n, z1: sector});
+      toast("« " + p.n.slice(0, 40) + " » rangé en zone " + sector + " (avant : " + avant + ")");
+    }
+  }
   state[k] = {...rec(k), ...patch};
   delete state[k].r;                       // modifié ici : devient une saisie de ce téléphone
   const r = state[k];
