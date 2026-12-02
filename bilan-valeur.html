@@ -21,7 +21,7 @@ button{cursor:pointer;font-weight:600}button.go{background:var(--ink);color:var(
 .card{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:6px 12px;margin:10px 0;overflow-x:auto}
 table{border-collapse:collapse;width:100%}th,td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
 th{font-size:12px;color:var(--ink-2);text-transform:uppercase;letter-spacing:.05em}td.n,th.n{text-align:right;white-space:nowrap}
-tr:last-child td{border-bottom:0}.warn{color:var(--warn)}.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.chip{display:flex;align-items:center;gap:6px;padding:5px 9px;border:2px solid var(--line);border-radius:999px;background:var(--card);font-size:13px;cursor:pointer;min-height:34px}.chip input{min-height:0;width:auto;margin:0}.chip.on{border-color:var(--accent)}.tag{display:inline-block;padding:1px 7px;border-radius:999px;background:var(--line);font-size:11px;margin-right:4px}.grp{font-size:12px;color:var(--ink-2);text-transform:uppercase;letter-spacing:.06em;margin:10px 0 2px}em{color:var(--ink-2);font-style:normal;font-size:12px;display:block}
+tr:last-child td{border-bottom:0}.warn{color:var(--warn)}.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.chip{display:flex;align-items:center;gap:6px;padding:5px 9px;border:2px solid var(--line);border-radius:999px;background:var(--card);font-size:13px;cursor:pointer;min-height:34px}.chip input{min-height:0;width:auto;margin:0}.chip.on{border-color:var(--accent)}.mois{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;margin:8px 0}.mois button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 12px;border-radius:14px;text-align:left;min-height:56px}.mois button b{font-size:15px;text-transform:capitalize}.mois button small{font-size:11px;color:var(--ink-2);font-weight:400}.mois button.on{background:var(--ink);color:var(--paper);border-color:var(--ink)}.mois button.on small{color:var(--paper);opacity:.8}.mois button.part{border-color:var(--accent);border-style:dashed}.tag{display:inline-block;padding:1px 7px;border-radius:999px;background:var(--line);font-size:11px;margin-right:4px}.grp{font-size:12px;color:var(--ink-2);text-transform:uppercase;letter-spacing:.06em;margin:10px 0 2px}em{color:var(--ink-2);font-style:normal;font-size:12px;display:block}
 @media (max-width:560px){body{padding:10px 12px 40px}th,td{padding:6px 4px;font-size:13px}.k b{font-size:18px}}
 </style>
 </head>
@@ -36,7 +36,8 @@ tr:last-child td{border-bottom:0}.warn{color:var(--warn)}.chips{display:flex;fle
   <button class="go" id="csv">CSV</button>
 </div>
 <div class="bar"><label><span>Sources</span><span class="chips"><label class="chip on"><input type="checkbox" id="s-mp" checked>Matières premières</label><label class="chip on"><input type="checkbox" id="s-co" checked>Consommables</label></span></label></div>
-<details id="inv" open><summary class="grp" style="cursor:pointer">Inventaires retenus (cocher / décocher pour fusionner ceux qu'on veut)</summary><div id="chips" class="chips"></div></details>
+<div class="grp">Mois (un clic = tous les inventaires du mois)</div><div class="mois" id="mois"></div>
+<details id="inv"><summary class="grp" style="cursor:pointer">Inventaires retenus (cocher / décocher pour fusionner ceux qu'on veut)</summary><div id="chips" class="chips"></div></details>
 <div class="tot" id="tot"></div>
 <div id="warn"></div>
 <div class="card"><table><thead><tr><th>Produit</th><th class="n">Quantité</th><th class="n">Prix d'achat</th><th class="n">Valeur</th></tr></thead><tbody id="rows"></tbody></table></div>
@@ -94,7 +95,13 @@ function remplirSel(){
   const nom = v => per === "mois" ? MOIS[Number(v.slice(5)) - 1] + " " + v.slice(0, 4) : per === "tri" ? v.replace("-T", " · trimestre ") : v;
   const cur = sel.value; sel.innerHTML = vals.map(v => `<option value="${v}">${esc(nom(v))}</option>`).join(""); if (vals.includes(cur)) sel.value = cur;
 }
-function puces(){
+function moisBtns(){
+  const dsrc = d => ["mp", "co"].filter(x => $("#s-" + x).checked && DATES[x].includes(d)), par = {};
+  for (const x of ["mp", "co"]) if ($("#s-" + x).checked) DATES[x].forEach(d => (par[d.slice(0, 7)] ||= []).push(clef(x, d)));
+  $("#mois").innerHTML = Object.keys(par).sort().reverse().map(m => { const L = par[m], n = L.filter(k => SEL.has(k)).length, nb = new Set(L.map(k => k.split("|")[1])).size, cl = n === L.length ? "on" : n ? "part" : "";
+    return `<button class="${cl}" data-m="${m}"><b>${MOIS[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}</b><small>${nb} inventaire${nb > 1 ? "s" : ""}${n && n < L.length ? " · partiel" : ""}</small></button>`; }).join("");
+}
+function puces(){ moisBtns();
   const mk = s => DATES[s].length ? `<div class="grp" style="width:100%">${SRC[s]}</div>` + [...DATES[s]].reverse().map(d => `<label class="chip ${SEL.has(clef(s, d)) ? "on" : ""}"><input type="checkbox" data-k="${clef(s, d)}" ${SEL.has(clef(s, d)) ? "checked" : ""}>${dmy(d)}</label>`).join("") : "";
   $("#chips").innerHTML = (!$("#s-co").checked ? "" : mk("co")) + (!$("#s-mp").checked ? "" : mk("mp")) || "<span class='sub'>Aucun inventaire trouvé.</span>";
 }
@@ -138,6 +145,9 @@ const maj = async () => { periodeDates(); puces(); await calculer(); };
 $("#per").onchange = async () => { remplirSel(); await maj(); };
 $("#sel").onchange = maj; $("#s-mp").onchange = $("#s-co").onchange = async () => { document.querySelectorAll(".chip").forEach(c => { const i = c.querySelector("input"); if (i && i.id) c.classList.toggle("on", i.checked); }); puces(); await calculer(); };
 $("#chips").onchange = async e => { const k = e.target.dataset.k; if (!k) return; e.target.checked ? SEL.add(k) : SEL.delete(k); $("#per").value = "perso"; remplirSel(); puces(); await calculer(); };
+$("#mois").onclick = async e => { const b = e.target.closest("button[data-m]"); if (!b) return; const m = b.dataset.m, L = [];
+  for (const x of ["mp", "co"]) if ($("#s-" + x).checked) DATES[x].filter(d => d.slice(0, 7) === m).forEach(d => L.push(clef(x, d)));
+  const tout = L.every(k => SEL.has(k)); L.forEach(k => tout ? SEL.delete(k) : SEL.add(k)); $("#per").value = "perso"; remplirSel(); puces(); await calculer(); };
 $("#z").onchange = $("#t").onchange = rendre;
 $("#csv").onclick = () => { const z = $("#z").value, out = [["Source", "Zone", "Produit", "Unité", "Quantité", "Prix d'achat (unité)", "Valeur", "Inventaire du"]];
   LIGNES.filter(l => !z || l.zone === z).forEach(l => out.push([SRC[l.src], l.zone, l.nom, l.u, l.q, l.p ?? "", Math.round(l.val * 100) / 100, l.date]));
