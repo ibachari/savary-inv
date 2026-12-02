@@ -135,18 +135,19 @@ export default {
             let cible = L.filter(l => nomFour(l.supplier?.string) === four);
             if (!four && L.length) cible = L.filter(l => l.supplier?.id === L.slice().sort((a, b) => (b.stu?.origin || 0) - (a.stu?.origin || 0))[0].supplier?.id);
             const unite = (cible[0] || L[0]).handlingUnit;
-            if (unite.factor !== 1) { ignores.push({ pid: p.pid, f: four, motif: "conditionnement HH ≠ unité de base (facteur " + unite.factor + ")" }); continue; }
             if (cible.length) {
               cible.sort((a, b) => (b.stu?.origin || 0) - (a.stu?.origin || 0));
-              cible.forEach((l, i) => { const it = brut(l); const v = i === 0 ? q : 0; it.endQuantity = v; it.endPackagings = v; it.comment = `Appli MP ${corps.date} zone ${corps.zone}${corps.who ? " – " + corps.who : ""}`; modifie.set(l.id, it); });
+              cible.forEach((l, i) => { const it = brut(l); const v = i === 0 ? q : 0; it.endQuantity = v; it.endPackagings = v / (l.handlingUnit.factor || 1); it.comment = `Appli MP ${corps.date} zone ${corps.zone}${corps.who ? " – " + corps.who : ""}`; modifie.set(l.id, it); });
             } else {
               const fid = await idFournisseur(env, p.pid, four);
               if (!fid) { ignores.push({ pid: p.pid, f: p.parts.find(x => nomFour(x.f) === four)?.f, motif: "fournisseur sans stock ni historique dans HH" }); continue; }
               const l0 = L[0];
               items.push({ movement: null, product: p.pid, handlingUnit: l0.handlingUnit.id, location: l0.location.id, supplier: fid, endValue: l0.lastPurchasePrice || 0,
-                endQuantity: q, endPackagings: q, batchNumber: "", expirationDate: "", comment: `Appli MP ${corps.date} zone ${corps.zone} – fournisseur ajouté` });
+                endQuantity: q, endPackagings: q / (l0.handlingUnit.factor || 1), batchNumber: "", expirationDate: "", comment: `Appli MP ${corps.date} zone ${corps.zone} – fournisseur ajouté` });
             }
           }
+          // le produit est compté en entier : toutes les autres lignes de stock (autres lots, autres fournisseurs) passent à 0, sinon le stock théorique s'additionne au comptage
+          for (const l of L) if (!modifie.has(l.id) && (l.endQuantity || 0) !== 0) { const it = brut(l); it.endQuantity = 0; it.endPackagings = 0; it.comment = `Appli MP ${corps.date} zone ${corps.zone} – compté sur une autre ligne`; modifie.set(l.id, it); }
         }
         for (const l of lignes) items.push(modifie.get(l.id) || brut(l));
         modifiees = modifie.size + items.filter(i => i.movement === null).length;
