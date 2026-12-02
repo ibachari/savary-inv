@@ -771,7 +771,8 @@ function render(){
   $("#p-lvl").textContent = (service ? service : "Tous les services") + (z ? " · niveau " + z.n : "");
   $("#p-bar").style.width = (items.length ? done/items.length*100 : 0) + "%";
   $("#p-count").textContent = done + " / " + items.length + " comptés";
-  $("#p-units").textContent = nf(items.reduce((s,p) => s + totalUnits(p), 0)) + " unités";
+  const prec = items.reduce((s,p) => s + (dernierDe(p)?.q || 0), 0), nPrec = items.filter(p => dernierDe(p)).length;
+  $("#p-units").textContent = nf(items.reduce((s,p) => s + totalUnits(p), 0)) + " unités" + (nPrec ? " · précédent " + nf(prec) + " u. (" + nPrec + " produits)" : "");
   $("#who-l").textContent = service || "Tous";
   $("#op-l").textContent = operateur || "à renseigner";
   const caches = PRODUCTS.filter(p => (!service || p.s === service) && sansStock(p)).length;
@@ -1113,13 +1114,13 @@ $("#menu").addEventListener("click", e => {
 
 /* ---------- synchro ---------- */
 let pushTimer = null, aEnvoyer = false, relance = null;
-function queuePush(){ aEnvoyer = true; clearTimeout(pushTimer); pushTimer = setTimeout(() => push(true), 2500); }
+function queuePush(){ aEnvoyer = true; clearTimeout(pushTimer); pushTimer = setTimeout(() => push(true), 1000); }
 
 /* Envoi en deux temps : appel normal, puis repli « aveugle » (sans lecture de la
    réponse) pour les navigateurs mobiles qui bloquent la lecture cross-domaine. */
 async function envoyer(corps){
   const body = JSON.stringify(corps);
-  const opts = {method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"}, body};
+  const opts = {method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"}, body, keepalive: body.length < 60000};
   try {
     const res = await fetch(cfg.url, {...opts, redirect:"follow"});
     const data = await res.json();
@@ -1150,7 +1151,9 @@ async function annoncer(corps){
 
 async function push(silent){
   if (!cfg.url) { if (!silent) openCfg(); return; }
-  if (!operateur){ if (!silent){ openOp(); toast("Indiquez l'opérateur avant de valider"); } return; }
+  // Sauvegarde continue : en cours d'inventaire, on enregistre sans attendre l'opérateur
+  // (la ligne part avec le service). Seul « Valider » le réclame.
+  if (!operateur && !silent){ openOp(); toast("Indiquez l'opérateur avant de valider"); return; }
   const r = rows(true);
   if (!r.length){ aEnvoyer = false; if (!silent) toast("Rien à envoyer pour l'instant"); return; }
   sync.status = "wait"; renderPlan();
@@ -1196,6 +1199,9 @@ if (!relance) relance = setInterval(() => {
   if (aEnvoyer) push(true);
 }, 30000);
 window.addEventListener("online", () => { if (aEnvoyer && cfg.url) push(true); });
+/* on quitte la page ou on change d'application : tout part tout de suite */
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden" && cfg.url) { clearTimeout(saveTimer); store.set(key(), JSON.stringify(state)); if (aEnvoyer || cfg.auto) push(true); } });
+window.addEventListener("pagehide", () => { if (cfg.url && aEnvoyer) push(true); });
 
 
 /* ---------- écran Bilan ----------
