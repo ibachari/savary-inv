@@ -281,7 +281,7 @@ function ligne(z, p){
     ${blocFournisseurs(p, k, c)}
     <div class="row"><label>${F.length ? "En vrac / ouvert" : "Quantité"} (${UN[p.b]})</label>
     ${champNb(k, 'data-v="1"', c.vrac, "any", "decimal", "Quantité en " + UN[p.b])}</div>
-    <div class="mini"><button data-zero="${k}">${c.zero ? "✓ Rien en stock" : "Rien en stock"}</button>${lot}<button data-fx="${p.id}">✎ Conditionnements</button><button data-addf="${p.id}">+ Fournisseur</button><button data-fo="${p.id}">⇄ Fournisseur</button><button data-ns="${p.id}">${isNS(p) ? "↩ Remettre en stock" : "✕ Plus stocké"}</button><button data-zn="${p.id}|${z}">⇄ Changer de zone</button><button data-rm="${p.id}">${(S.rm[p.id] || []).length ? "⚠ À retirer dans HH (" + S.rm[p.id].length + ")" : "⚠ Conditionnement à retirer"}</button><button data-photo="${p.id}">📷 ${Photos.has("mp:" + p.id) ? "Changer la photo" : "Photo"}</button></div></div>`;
+    <div class="mini"><button data-zero="${k}">${c.zero ? "✓ Rien en stock" : "Rien en stock"}</button><button data-hhs="${p.id}|${z}">Même stock que Hello Harel (${fmt(stockHH(p) || 0)} ${UN[p.b]})</button>${lot}<button data-fx="${p.id}">✎ Conditionnements</button><button data-addf="${p.id}">+ Fournisseur</button><button data-fo="${p.id}">⇄ Fournisseur</button><button data-ns="${p.id}">${isNS(p) ? "↩ Remettre en stock" : "✕ Plus stocké"}</button><button data-zn="${p.id}|${z}">⇄ Changer de zone</button><button data-rm="${p.id}">${(S.rm[p.id] || []).length ? "⚠ À retirer dans HH (" + S.rm[p.id].length + ")" : "⚠ Conditionnement à retirer"}</button><button data-photo="${p.id}">📷 ${Photos.has("mp:" + p.id) ? "Changer la photo" : "Photo"}</button></div></div>`;
 }
 const jjmm = d => d ? d.slice(8, 10) + "/" + d.slice(5, 7) : "—";
 /* rouge : rien saisi · orange : plusieurs fournisseurs et pas tous saisis · vert : un seul fournisseur saisi, ou tous saisis */
@@ -559,6 +559,12 @@ document.addEventListener("click", e => {
   else if (b.dataset.ms){ const [i, zz, src] = b.dataset.ms.split("|"), pp = PID[Number(i)];   // valide d'un coup toutes les zones du produit (hors zone source)
     new Set([zz, ...pp.z.filter(x => x !== src)]).forEach(x => { if (x !== src) majCompte(ck(x, pp.id), c => { c.m = src; c.f = {}; c.s = {}; c.vrac = 0; c.zero = false; c.lot = ""; c.dlc = ""; }); });
     toast("Même stock : zones validées, compté une seule fois"); rendre(); }
+  else if (b.dataset.hhs){ const [i, zz] = b.dataset.hhs.split("|"), pp = PID[Number(i)], G = groupesStock(pp), tot = stockHH(pp) || 0;   // le stock HH est global : il est mis dans cette zone, les autres zones du produit s'y rattachent
+    majCompte(ck(zz, pp.id), c => { delete c.m; c.f = {}; c.s = {}; c.vrac = 0; c.zero = false;
+      if (G.length) G.forEach(g => { c.s["f" + g.nom] = Math.round(g.tot * 1000) / 1000; }); else if (tot > 0) c.vrac = Math.round(tot * 1000) / 1000;
+      if (!(tot > 0)) c.zero = true; });
+    pp.z.filter(x => x !== zz).forEach(x => majCompte(ck(x, pp.id), c => { c.m = zz; c.f = {}; c.s = {}; c.vrac = 0; c.zero = false; c.lot = ""; c.dlc = ""; }));
+    toast("Même stock que Hello Harel : " + fmt(tot) + " " + UN[pp.b]); rendre(); }
   else if (b.dataset.msx){ const [i, zz] = b.dataset.msx.split("|"), pp = PID[Number(i)], src = S.counts[ck(zz, pp.id)]?.m;
     new Set([zz, ...pp.z]).forEach(x => { if (S.counts[ck(x, pp.id)]?.m === src) majCompte(ck(x, pp.id), c => { delete c.m; }); }); rendre(); }
   else if (b.dataset.zero){ const k = b.dataset.zero; majCompte(k, c => { c.zero = !c.zero; if (c.zero){ c.vrac = 0; c.f = {}; c.s = {}; } }); rendre(); }

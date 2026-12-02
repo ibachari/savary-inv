@@ -27,19 +27,22 @@ iframe[hidden]{display:none}
 <nav role="tablist">
   <button role="tab" id="b-conso" aria-selected="true"><img src="brand/logo-noir.png" alt="Savary"><b>Consommables</b></button>
   <button role="tab" id="b-mp" aria-selected="false"><small>Inventaire</small><b>Matières premières</b></button>
+  <button role="tab" id="b-bil" aria-selected="false"><small>Valeur du stock</small><b>Bilan</b></button>
 </nav>
 <iframe id="f-conso" title="Inventaire des consommables" hidden></iframe>
 <iframe id="f-mp" title="Inventaire des matières premières" hidden></iframe>
+<iframe id="f-bil" title="Bilan valorisé" hidden></iframe>
 <script>
 const T = {conso: {b: document.getElementById("b-conso"), f: document.getElementById("f-conso"), src: "consommables.html"},
-           mp:    {b: document.getElementById("b-mp"),    f: document.getElementById("f-mp"),    src: "matieres-premieres.html"}};
+           mp:    {b: document.getElementById("b-mp"),    f: document.getElementById("f-mp"),    src: "matieres-premieres.html"},
+           bil:   {b: document.getElementById("b-bil"),   f: document.getElementById("f-bil"),   src: "bilan-valeur.html"}};
 function montrer(k){
   for (const x in T){ const on = x === k; T[x].b.setAttribute("aria-selected", on); T[x].f.hidden = !on;
     if (on && !T[x].f.getAttribute("src")) T[x].f.setAttribute("src", T[x].src + "?v=" + Date.now()); }   // v=… : toujours la dernière version, jamais celle du cache
   try { localStorage.setItem("onglet", k); } catch (e) {}
   history.replaceState(null, "", "#" + k);
 }
-T.conso.b.onclick = () => montrer("conso"); T.mp.b.onclick = () => montrer("mp");
+T.conso.b.onclick = () => montrer("conso"); T.mp.b.onclick = () => montrer("mp"); T.bil.b.onclick = () => montrer("bil");
 let k = location.hash.slice(1); if (!T[k]) { try { k = localStorage.getItem("onglet"); } catch (e) {} }
 montrer(T[k] ? k : "conso");
 </script>

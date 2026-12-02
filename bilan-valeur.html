@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bilan valorisé — Maison Savary</title>
+<style>
+:root{--ink:#12211d;--ink-2:#3d4a45;--paper:#e6e8e1;--line:#ccd1c6;--accent:#0f6b57;--warn:#a6561b;--card:#fff}
+@media (prefers-color-scheme:dark){:root{--ink:#eef1ea;--ink-2:#b7c0b9;--paper:#121a17;--line:#2c3a35;--accent:#4cc3a4;--warn:#e0a06a;--card:#1a2420}}
+*{box-sizing:border-box}html,body{margin:0;background:var(--paper);color:var(--ink)}
+body{font:15px/1.4 "IBM Plex Sans",system-ui,-apple-system,sans-serif;padding:14px 16px 40px;max-width:980px;margin:0 auto}
+h1{font-size:22px;margin:4px 0 2px}.sub{color:var(--ink-2);margin:0 0 12px;font-size:13px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin:10px 0}
+label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--ink-2);text-transform:uppercase;letter-spacing:.06em}
+input,select,button{font:inherit;padding:8px 10px;border:2px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);min-height:40px}
+button{cursor:pointer;font-weight:600}button.go{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.tot{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+.k{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:10px 12px}
+.k small{display:block;color:var(--ink-2);font-size:12px;text-transform:uppercase;letter-spacing:.06em}.k b{font-size:21px}
+.k.all{background:var(--ink);color:var(--paper);border-color:var(--ink)}.k.all small{color:var(--paper);opacity:.75}
+.card{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:6px 12px;margin:10px 0;overflow-x:auto}
+table{border-collapse:collapse;width:100%}th,td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:12px;color:var(--ink-2);text-transform:uppercase;letter-spacing:.05em}td.n,th.n{text-align:right;white-space:nowrap}
+tr:last-child td{border-bottom:0}.warn{color:var(--warn)}em{color:var(--ink-2);font-style:normal;font-size:12px;display:block}
+@media (max-width:560px){body{padding:10px 12px 40px}th,td{padding:6px 4px;font-size:13px}.k b{font-size:18px}}
+</style>
+</head>
+<body>
+<h1>Bilan valorisé</h1>
+<p class="sub">Quantités de l'inventaire × dernier prix d'achat dans Hello Harel (par unité de base, fournisseur par fournisseur quand il est saisi). Rien n'est envoyé à Hello Harel depuis cette page.</p>
+<div class="bar">
+  <label>Inventaire du<input type="date" id="d"></label>
+  <label>Zone<select id="z"><option value="">Toutes les zones</option></select></label>
+  <label>Tri<select id="t"><option value="v">Valeur décroissante</option><option value="n">Nom</option></select></label>
+  <button class="go" id="csv">Télécharger le CSV</button>
+</div>
+<div class="tot" id="tot"></div>
+<div id="warn"></div>
+<div class="card"><table><thead><tr><th>Produit</th><th class="n">Quantité</th><th class="n">Prix d'achat</th><th class="n">Valeur</th></tr></thead><tbody id="rows"></tbody></table></div>
+<script>
+const SYNC = {url: "https://n8n.srv994189.hstgr.cloud/webhook/inventaire-mp", token: "6479e2122ab6"};
+const ZONES = {CFP: "Chambre froide pâtisserie", SB: "Stock boulangerie", SP: "Stock pâtisserie", CFN: "Chambre froide négative pâtisserie", U16: "Usine 16"};
+const $ = s => document.querySelector(s), esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const eur = n => (Math.round(n * 100) / 100).toLocaleString("fr-FR", {minimumFractionDigits: 2, maximumFractionDigits: 2}) + " €";
+const fmt = n => (Math.round(n * 1000) / 1000).toLocaleString("fr-FR");
+const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+const appel = async (a, o) => (await fetch(SYNC.url + "?token=" + encodeURIComponent(SYNC.token) + "&a=" + a + "&q=" + encodeURIComponent(JSON.stringify(o)))).json();
+let PRIX = {}, MAJ = "", LIGNES = [], MANQUE = [];
+async function prix(){
+  const r = await appel("lire", {date: "2000-01-01"}); PRIX = {};
+  for (const x of r.rows || []){ if (!x.cle.startsWith("2000-01-01|PRIX|")) continue; let f = {}; try { f = JSON.parse(x.formats || "{}"); } catch (e) {}
+    if (x.produit_id === 0) MAJ = f.maj || ""; else PRIX[x.produit_id] = {p: Number(x.total) || 0, f: f.f || {}, d: f.d || ""}; }
+}
+async function charger(d){
+  const r = await appel("lire", {date: d}), par = {};
+  for (const x of r.rows || []){ const [dd, z, id] = x.cle.split("|"); if (dd !== d || !ZONES[z]) continue;
+    let f = {}; try { f = JSON.parse(x.formats || "{}"); } catch (e) {} if (f._m) continue;   // « même stock » : déjà compté dans l'autre zone
+    const q = Number(x.total) || 0; if (!(q > 0)) continue;
+    const pid = Number(id), pr = PRIX[pid]; let val = 0, reste = q, detail = [];
+    for (const [k, v] of Object.entries(f._s || {})){ const n = Number(v) || 0; if (!(n > 0) || k[0] !== "f") continue; const four = k.slice(1), pf = pr && (pr.f[four] || Object.entries(pr.f).find(([a]) => a.toLowerCase() === four.toLowerCase())?.[1]);
+      const p1 = pf ? pf[0] : (pr ? pr.p : 0); val += n * p1; reste -= n; }
+    if (reste > 1e-9) val += reste * (pr ? pr.p : 0);
+    (par[pid + "|" + z] = par[pid + "|" + z] || {pid, z, nom: x.produit, u: x.unite, q: 0, val: 0, p: pr ? pr.p : null}); const L = par[pid + "|" + z]; L.q += q; L.val += val;
+  }
+  LIGNES = Object.values(par); MANQUE = LIGNES.filter(l => l.p == null);
+}
+function rendre(){
+  const z = $("#z").value, L = LIGNES.filter(l => !z || l.z === z), tri = $("#t").value;
+  L.sort((a, b) => tri === "n" ? a.nom.localeCompare(b.nom, "fr") : b.val - a.val);
+  const parZ = {}; LIGNES.forEach(l => parZ[l.z] = (parZ[l.z] || 0) + l.val);
+  const total = LIGNES.reduce((s, l) => s + l.val, 0);
+  $("#tot").innerHTML = `<div class="k all"><small>Valeur totale du stock</small><b>${eur(total)}</b></div>` + Object.keys(ZONES).filter(c => parZ[c] != null).map(c => `<div class="k"><small>${esc(ZONES[c])}</small><b>${eur(parZ[c])}</b></div>`).join("");
+  $("#warn").innerHTML = MANQUE.length ? `<p class="warn">Prix d'achat introuvable dans Hello Harel pour ${MANQUE.length} produit(s) (valeur comptée à 0 €) : ${esc(MANQUE.slice(0, 12).map(l => l.nom).join(", "))}${MANQUE.length > 12 ? "…" : ""}</p>` : "";
+  $("#rows").innerHTML = L.length ? L.map(l => `<tr><td>${esc(l.nom)}<em>${esc(ZONES[l.z])}</em></td><td class="n">${fmt(l.q)} ${esc(l.u)}</td><td class="n">${l.p == null ? '<span class="warn">—</span>' : eur(l.p) + "/" + esc(l.u)}</td><td class="n"><b>${eur(l.val)}</b></td></tr>`).join("") : `<tr><td colspan="4">Aucun comptage à cette date.</td></tr>`;
+}
+async function aller(){ $("#rows").innerHTML = `<tr><td colspan="4">Chargement…</td></tr>`; try { await charger($("#d").value); rendre(); } catch (e) { $("#rows").innerHTML = `<tr><td colspan="4" class="warn">Hors ligne : impossible de lire l'inventaire.</td></tr>`; } }
+$("#z").innerHTML += Object.entries(ZONES).map(([c, n]) => `<option value="${c}">${esc(n)}</option>`).join("");
+$("#d").onchange = aller; $("#z").onchange = $("#t").onchange = rendre;
+$("#csv").onclick = () => { const z = $("#z").value, out = [["Date", "Zone", "Produit", "Unité", "Quantité", "Prix d'achat HH (unité)", "Valeur"]];
+  LIGNES.filter(l => !z || l.z === z).forEach(l => out.push([$("#d").value, ZONES[l.z], l.nom, l.u, l.q, l.p ?? "", Math.round(l.val * 100) / 100]));
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["﻿" + out.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\r\n")], {type: "text/csv;charset=utf-8"})); a.download = "bilan-valorise-" + $("#d").value + ".csv"; a.click(); };
+(async () => { $("#d").value = today(); try { await prix(); } catch (e) {}
+  if (MAJ) $(".sub").textContent += " Prix relevés le " + MAJ.split("-").reverse().join("/") + ".";
+  await aller(); })();
+</script>
+</body>
+</html>
