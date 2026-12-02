@@ -208,8 +208,8 @@ function fournisseursOrdre(p){
 const stockHH = p => { const L = ITEMS(p.id); return L.length ? L.reduce((t, x) => t + x[5], 0) : p.st; };
 const tousF = new Set();   // produits dont on affiche tous les fournisseurs (pas seulement ceux qui ont du stock)
 
-function total(c, p){ if (!c) return null; let t = Number(c.vrac) || 0; for (const v of Object.values(c.s || {})) t += Number(v) || 0; for (const f of formats(p)) t += (Number(c.f?.[f.q]) || 0) * f.q; return t; }
-function compte(c){ return !!c && (c.zero || c.vrac > 0 || Object.values(c.s || {}).some(v => v > 0) || Object.values(c.f || {}).some(v => v > 0)); }
+function total(c, p){ if (!c) return null; if (c.m){ const o = S.counts[ck(c.m, p.id)]; return o && !o.m ? total(o, p) : 0; } let t = Number(c.vrac) || 0; for (const v of Object.values(c.s || {})) t += Number(v) || 0; for (const f of formats(p)) t += (Number(c.f?.[f.q]) || 0) * f.q; return t; }
+function compte(c){ return !!c && (!!c.m || c.zero || c.vrac > 0 || Object.values(c.s || {}).some(v => v > 0) || Object.values(c.f || {}).some(v => v > 0)); }
 function membres(z){
   const ids = new Set(DATA.filter(p => p.z.includes(z)).map(p => p.id));
   (S.extra[z] || []).forEach(id => ids.add(id));
@@ -259,6 +259,13 @@ function blocPrecedent(z, p, ok){
   const sb = comptagePrecedent(p, "SB");
   return sb && z !== "SB" && compte(S.counts[ck(REP.c, p.id)]) ? `<div class="hh">Boulangerie ${dmy(sb.date).slice(0, 5)} : <b>${fmt(sb.t)} ${UN[p.b]}</b> — repris, s'ajoute à cette zone</div>` : "";
 }
+function blocMemeStock(z, p, c){
+  const autres = p.z.filter(x => x !== z); if (!autres.length) return "";
+  const nom = x => ZONES.find(y => y.c === x)?.n || x;
+  if (c.m) return `<div class="hh">Même stock que <b>${esc(nom(c.m))}</b> (${fmt(total(c, p))} ${UN[p.b]}) — compté une seule fois</div><div class="mini"><button data-msx="${p.id}|${z}">Stock séparé (compter ici)</button></div>`;
+  return autres.map(a => { const o = S.counts[ck(a, p.id)], ok = compte(o) && !o.m;
+    return `<div class="hh">Aussi en <b>${esc(nom(a))}</b> : ${ok ? "<b>" + fmt(total(o, p)) + " " + UN[p.b] + "</b>" : "pas encore compté"}</div>` + (ok ? `<div class="mini"><button data-ms="${p.id}|${z}|${a}">Même stock que ${esc(nom(a))}</button></div>` : ""); }).join("");
+}
 function ligne(z, p){
   const k = ck(z, p.id), c = S.counts[k] || {}, t = total(c, p), ok = compte(c), F = formats(p);
   const rows = F.map(f => `<div class="row"><label>${f.f ? esc(f.f) + " — " : ""}${esc(f.n || "colis")} de ${fmt(f.q)} ${UN[p.b]}${f.l ? `<em>${esc(f.l)}</em>` : ""}</label>
@@ -267,7 +274,7 @@ function ligne(z, p){
   const [sc, sl] = statutP(p, c);
   return `<div class="p ${ok ? "done" : ""} st-${sc}" data-pid="${p.id}"><div class="p-h"><div style="display:flex;gap:10px;align-items:flex-start">${Photos.miniature("mp:" + p.id)}<div><span class="chipf" style="background:${couleur(gnom(p))}">${esc(fo(p)[0] || INCONNU)}</span><div class="p-n">${esc(p.n)}</div>
     <div class="p-c">${esc(p.c)}${p.conf === "basse" ? " · zone à confirmer" : ""}${p.anc ? " · ANCIENNE FICHE HH" : ""}</div>
-    <div class="hh">${stockHH(p) ? "Stock HH : " + fmt(stockHH(p)) + " " + UN[p.b] : "<b>Pas de stock</b> dans HH"}</div>${blocPrecedent(z, p, ok)}</div></div>
+    <div class="hh">${stockHH(p) ? "Stock HH : " + fmt(stockHH(p)) + " " + UN[p.b] : "<b>Pas de stock</b> dans HH"}</div>${blocPrecedent(z, p, ok)}${blocMemeStock(z, p, c)}</div></div>
     <div class="p-tot ${ok && !t ? "zero" : ""}" id="tot-${p.id}">${ok ? fmt(t) + " " + UN[p.b] : "—"}</div></div>
     <div style="margin:0 0 6px"><span class="stb ${sc}" id="stb-${p.id}" style="margin-left:0">${sl}</span></div>
     ${rows}
@@ -280,6 +287,7 @@ const jjmm = d => d ? d.slice(8, 10) + "/" + d.slice(5, 7) : "—";
 /* rouge : rien saisi · orange : plusieurs fournisseurs et pas tous saisis · vert : un seul fournisseur saisi, ou tous saisis */
 function statutP(p, c){
   const G = groupesStock(p), cs = c?.s || {}, ok = compte(c);
+  if (c?.m) return ["v", "Même stock"];
   const entre = g => cs["f" + g.nom] > 0 || cs["f" + g.nom.toLowerCase()] > 0;
   const recu = Object.values(S.counts[ck("ATT", p.id)]?.s || {}).some(v => v > 0);   // arrivage reçu, pas encore rentré dans HH
   if (!G.length) return ok || recu ? ["v", "Validé"] : ["r", "Rien saisi"];   // seule ligne = la commande
@@ -415,7 +423,7 @@ function payloadZone(z){
     if (z ? !compte(S.counts[ck(z, p.id)]) : !ZSUM.some(zz => compte(S.counts[ck(zz.c, p.id)]))) continue;
     const parPid = new Map(), defaut = fo(p)[0] || "";
     const ajouter = (pid, f, q) => { const m = parPid.get(pid) || parPid.set(pid, new Map()).get(pid); m.set(f, (m.get(f) || 0) + q); };
-    for (const zz of ZSUM){ const c = S.counts[ck(zz.c, p.id)]; if (!c || !compte(c)) continue;
+    for (const zz of ZSUM){ const c = S.counts[ck(zz.c, p.id)]; if (!c || !compte(c) || c.m) continue;   // « même stock » : déjà compté dans l'autre zone
       let aff = 0;
       for (const kk in c.s || {}){ const q = Number(c.s[kk]) || 0; if (!q) continue; aff += q;
         const nom = kk[0] === "i" ? (IT[kk.slice(1)]?.[2] || defaut) : kk.slice(1);
@@ -548,6 +556,11 @@ document.addEventListener("click", e => {
   else if (b.dataset.add){ (S.extra[zone] = S.extra[zone] || []).push(Number(b.dataset.add)); save(); q = ""; ajout = false; rendre(); }
   else if (b.dataset.garde){ const [i, zz] = b.dataset.garde.split("|"), p = PID[Number(i)], pr = p && comptagePrecedent(p, zz);
     if (pr){ majCompte(ck(zz, p.id), c => { c.f = {...pr.c.f}; c.s = {...pr.c.s}; c.vrac = pr.c.vrac; c.lot = pr.c.lot; c.dlc = pr.c.dlc; c.zero = pr.c.zero; }); toast("Inventaire du " + dmy(pr.date) + " mis : " + fmt(pr.t) + " " + UN[p.b]); rendre(); } }
+  else if (b.dataset.ms){ const [i, zz, src] = b.dataset.ms.split("|"), pp = PID[Number(i)];   // valide d'un coup toutes les zones du produit (hors zone source)
+    new Set([zz, ...pp.z.filter(x => x !== src)]).forEach(x => { if (x !== src) majCompte(ck(x, pp.id), c => { c.m = src; c.f = {}; c.s = {}; c.vrac = 0; c.zero = false; c.lot = ""; c.dlc = ""; }); });
+    toast("Même stock : zones validées, compté une seule fois"); rendre(); }
+  else if (b.dataset.msx){ const [i, zz] = b.dataset.msx.split("|"), pp = PID[Number(i)], src = S.counts[ck(zz, pp.id)]?.m;
+    new Set([zz, ...pp.z]).forEach(x => { if (S.counts[ck(x, pp.id)]?.m === src) majCompte(ck(x, pp.id), c => { delete c.m; }); }); rendre(); }
   else if (b.dataset.zero){ const k = b.dataset.zero; majCompte(k, c => { c.zero = !c.zero; if (c.zero){ c.vrac = 0; c.f = {}; c.s = {}; } }); rendre(); }
   else if (b.dataset.lot){ const k = b.dataset.lot, c = S.counts[k] || {};
     const lot = prompt("Numéro de lot (laisser vide si inconnu)", c.lot || ""); if (lot === null) return;
@@ -579,7 +592,7 @@ $("#date").onchange = e => { S.date = e.target.value || today(); save(); pull();
 function lignesBilan(){
   appliquerReprise();
   const par = {};
-  for (const k in S.counts){ const x = cle(k); if (x.d !== S.date || x.z === "ATT" || !x.p || !compte(S.counts[k])) continue;
+  for (const k in S.counts){ const x = cle(k); if (x.d !== S.date || x.z === "ATT" || !x.p || !compte(S.counts[k]) || S.counts[k].m) continue;
     const c = S.counts[k], r = par[x.id] = par[x.id] || {p: x.p, t: 0, zones: {}, lots: [], items: []};
     const sS = Object.values(c.s || {}).reduce((a, v) => a + (Number(v) || 0), 0); for (const kk in c.s || {}) if (c.s[kk] > 0) r.items.push([kk, Number(c.s[kk])]);
     const t = total(c, x.p); r.t += t; r.zones[x.z] = (r.zones[x.z] || 0) + t; if ((c.lot || c.dlc) && t - sS > 0) r.lots.push([c.lot || "", c.dlc || "", t - sS]); }
@@ -692,7 +705,7 @@ async function vider(){
   for (const k of Object.keys(S.pending)){
     const x = cle(k), c = S.counts[k] || {f: {}, vrac: 0, zero: false};
     try {
-      await appel("ecrire", {cle: k, date: x.d, zone: x.z, produit_id: x.id, produit: x.p?.n, code: x.p?.c, formats: JSON.stringify({...(c.f || {}), _z: c.zero ? 1 : 0, _s: c.s || {}}), vrac: Number(c.vrac) || 0,
+      await appel("ecrire", {cle: k, date: x.d, zone: x.z, produit_id: x.id, produit: x.p?.n, code: x.p?.c, formats: JSON.stringify({...(c.f || {}), _z: c.zero ? 1 : 0, _s: c.s || {}, _m: c.m || ""}), vrac: Number(c.vrac) || 0,
         total: total(c, x.p) || 0, unite: UN[x.p?.b], lot: c.lot || "", dlc: c.dlc || "", compte_par: c.who || S.who, maj: new Date(c.t || Date.now()).toISOString()});
       delete S.pending[k]; save();
     } catch (e) { return dot("err", "hors ligne — conservé sur ce téléphone"); }
@@ -712,8 +725,8 @@ async function pull(){
       if (row.cle.startsWith("FX|")){ const id = Number(row.cle.slice(3)); if (!S.fxPending[id] && PID[id]){ try { S.fx[id] = JSON.parse(row.formats || "[]"); n++; } catch (e) {} } continue; }
       { const zc = row.cle.split("|")[1]; if (zc !== "ATT" && !ZONES.some(zz => zz.c === zc)) continue; }   // REP est virtuel ; les autres codes inconnus sont ignorés
       const loc = S.counts[row.cle]; if (S.pending[row.cle] || (loc && (loc.t || 0) >= Date.parse(row.maj || 0))) continue;
-      let f = {}; try { f = JSON.parse(row.formats || "{}"); } catch (e) {} const zz = !!f._z, ss = f._s || {}; delete f._z; delete f._s;
-      S.counts[row.cle] = {f, s: ss, vrac: Number(row.vrac) || 0, lot: row.lot || "", dlc: row.dlc || "", who: row.compte_par, zero: zz, t: Date.parse(row.maj) || 0};
+      let f = {}; try { f = JSON.parse(row.formats || "{}"); } catch (e) {} const zz = !!f._z, ss = f._s || {}, mm = f._m || ""; delete f._z; delete f._s; delete f._m;
+      S.counts[row.cle] = {f, m: mm || undefined, s: ss, vrac: Number(row.vrac) || 0, lot: row.lot || "", dlc: row.dlc || "", who: row.compte_par, zero: zz, t: Date.parse(row.maj) || 0};
       const x = cle(row.cle); if (x.z && x.z !== "ATT" && ZONES.some(zz => zz.c === x.z) && !PID[x.id]?.z.includes(x.z)){ (S.extra[x.z] = S.extra[x.z] || []).includes(x.id) || S.extra[x.z].push(x.id); } n++;
     }
     save(); dot("ok", "synchronisé"); if (n) rendre();
