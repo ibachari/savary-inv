@@ -456,7 +456,7 @@ function setCatalogue(prods, zones){
     let k = norm(p.n) || ("produit-" + i);
     if (vus[k]) k += "#" + i;
     vus[k] = 1;
-    return {n: String(p.n).trim(), s: p.s || "", z1: p.z1 || "Autres", z2: p.z2 || null, u: Number(p.u) || 1, k,
+    return {n: String(p.n).trim(), s: p.s || "", z1: p.z1 || "Autres", z2: (p.z2 && p.z2 !== p.z1) ? p.z2 : null, u: Number(p.u) || 1, k,
             h: p.h || "", f: p.f || "", st: p.st == null || p.st === "" ? null : Number(p.st), un: p.un || "",
             vu: p.vu !== false, min: p.min == null || p.min === "" ? null : Number(p.min)};
   });
@@ -733,6 +733,26 @@ function syncLabel(){
   return cat.source === "sheets" ? "produits à jour " + cat.at : "Sheets relié";
 }
 
+/* Rangement automatique des produits dans leur zone logique :
+   - hygiène -> salle hygiène (F) ;
+   - produit « à classer » qui a déjà une 2e zone -> cette zone (ex. réserve E) ;
+   - le reste (moules hors zone, produits tout juste ajoutés) reste dans « Hors plan »
+     jusqu'à ce qu'on le place : la zone choisie devient alors sa zone pour les inventaires suivants. */
+function rangerAuto(){
+  const faits = [];
+  PRODUCTS.forEach(p => {
+    let c = null;
+    if (p.s === "Hygiène" && p.z1 !== "F") c = "F";
+    else if (p.z1 === "Autres" && p.z2 && p.z2 !== "Autres") c = p.z2;
+    if (!c) return;
+    faits.push(p.n + " : " + p.z1 + " → " + c);
+    p.z1 = c; if (p.z2 === c) p.z2 = null;
+    if (!SEC[c]) SEC[c] = {c, l: "Zone " + c, n: "Autres"};
+    modifier({action: "zone", n: p.n, z1: c});
+  });
+  if (faits.length) toast(faits.length + " produit(s) rangé(s) dans leur zone : " + faits.slice(0, 2).join(" ; "));
+}
+
 /* ---------- liste ---------- */
 function visible(){
   let items = scope();
@@ -764,7 +784,8 @@ function render(){
     return `<article class="row ${cls}" data-k="${p.k}">
       <div class="id">${Photos.miniature(Photos.cle("c", p.k), 'style="float:left;margin:0 10px 0 0"')}<div class="name">${p.n}</div>
         ${p.f ? `<div class="four">${p.f}</div>` : ""}
-        <div class="meta">${p.s} · ${nf(p.u)} u./colis · zone ${p.z1}${p.z2 ? "/"+p.z2 : ""}${hors ? ` · <b>trouvé en ${r.e}</b>` : (alt && sector ? ` · <em>aussi ${alt}</em>` : "")}</div></div>
+        <div class="meta">${p.s} · ${nf(p.u)} u./colis · zone ${p.z1}${p.z2 ? "/"+p.z2 : ""}${hors ? ` · <b>trouvé en ${r.e}</b>` : (alt && sector ? ` · <em>aussi ${alt}</em>` : "")}</div>
+        ${p.z1 === "Autres" ? `<div class="mini" style="margin-top:6px"><button data-act="flag" style="border:1px solid var(--signal);background:var(--card);border-radius:8px;font-size:12px;padding:7px 10px;min-height:36px">📍 À situer : où est-il ?</button></div>` : ""}</div>
       <div class="stepper">
         <button data-act="dec" aria-label="Retirer un colis">−</button>
         <input class="qty" inputmode="numeric" pattern="[0-9]*" value="${r.c ?? ""}" placeholder="—" aria-label="Nombre de colis — ${p.n}">
@@ -829,7 +850,7 @@ function openZone(k){
   flagKey = k;
   const p = PRODUCTS.find(x => x.k === k);
   const r = rec(k);
-  $("#dz-p").innerHTML = `<b>${p.n}</b><br>Zone attribuée : ${p.z1}${p.z2 ? " ou " + p.z2 : ""}. Où l'avez-vous trouvé ?`;
+  $("#dz-p").innerHTML = `<b>${p.n}</b><br>Zone attribuée : ${p.z1}${p.z2 ? " ou " + p.z2 : ""}. Où l'avez-vous trouvé ? La zone choisie devient sa zone pour les prochains inventaires.`;
   $("#dz-grid").innerHTML = ZONES_PLAN.filter(c => SEC[c] || c === "Autres").map(c =>
     `<button data-z="${c}" class="${c===p.z1||c===p.z2?"att":""}" aria-pressed="${r.e===c}">${c}</button>`).join("");
   $("#dzone").showModal();
@@ -1455,6 +1476,7 @@ async function pullCatalogue(silent, avecHH){
     const prods = d.p || d.produits;
     if (!prods || !prods.length) throw new Error("aucun produit lu");
     setCatalogue(prods, d.z || d.zones);
+    rangerAuto();
     if ($("#dsvc").open) openSvc();          // la liste des services a pu changer
     cat.source = "sheets";
     cat.at = new Date().toLocaleTimeString("fr-FR", {hour:"2-digit", minute:"2-digit"});
