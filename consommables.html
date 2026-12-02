@@ -262,6 +262,7 @@ body.bl-on{padding-bottom:0}
   <div class="tools">
     <div class="search"><span aria-hidden="true" style="opacity:.45">⌕</span><input id="q" type="search" placeholder="Produit, fournisseur ou code…" autocomplete="off"></div>
     <button class="toggle" id="only" aria-pressed="false">Reste à compter</button>
+    <button class="toggle" id="repinv" hidden title="Rouvre l'inventaire précédent pour le terminer : tout ce qui est déjà compté revient, la suite s'enregistre sur la même date">↩ Reprendre l'inventaire précédent</button>
     <button class="toggle" id="repall" title="Remplit les produits pas encore comptés avec leur dernier comptage">↺ Reprendre le dernier inventaire</button>
     <button class="toggle" id="tout" aria-pressed="false" title="Produits jamais comptés et sans stock dans Hello Harel">Sans stock</button>
   </div>
@@ -337,7 +338,8 @@ body.bl-on{padding-bottom:0}
         <label>Emplacement <select id="bl-loc"></select></label>
       </div>
       <p class="bl-note" id="bl-expinfo"></p>
-      <div class="bl-row"><button class="bl-btn" id="bl-dl">Télécharger le CSV</button><button class="bl-btn ghost" id="bl-cp">Copier le contenu</button></div>
+      <div class="bl-row"><button class="bl-btn" id="bl-dl">Télécharger le CSV d'import Hello Harel</button><button class="bl-btn ghost" id="bl-cp">Copier le contenu</button><button class="bl-btn ghost" id="bl-z">Détail par zone (CSV)</button><button class="bl-btn ghost" id="bl-ec">Écarts avec Hello Harel (CSV)</button><button class="bl-btn ghost" id="bl-sc">Produits sans code HH (CSV)</button><button class="bl-btn ghost" id="bl-col">Unités HH encore en colis (CSV)</button></div>
+      <p class="bl-note">Dans Hello Harel : Stock › Inventaires › créer l'inventaire, « Importer », choisir le premier fichier.</p>
     </div>
     <div class="bl-card"><h2 class="bl-h2">Aperçu</h2><div class="bl-scroll"><table class="bl-t" id="bl-apercu"></table></div><textarea id="bl-csv" readonly aria-label="Contenu du CSV" hidden></textarea></div>
   </div>
@@ -616,6 +618,25 @@ function reconstruireDernier(cache, dates){
   DER = {};
   dates.filter(d => cache[d]).sort().forEach(d => cache[d].forEach(([n, q]) => { DER[norm(n)] = {d, q: Number(q) || 0}; }));
 }
+
+/* Reprendre l'inventaire précédent pour le terminer : on se replace sur sa date,
+   les comptages déjà faits reviennent du classeur et la suite s'enregistre sur cette date. */
+const auj = () => new Date().toISOString().slice(0, 10);
+function datePrecedente(){ return Object.values(DER).reduce((m, x) => x.d > m ? x.d : m, ""); }
+function majRepinv(){
+  const b = $("#repinv"); if (!b) return;
+  const prec = datePrecedente(), surPasse = dateEl.value < auj();
+  b.hidden = !(surPasse || prec);
+  b.textContent = surPasse ? "↩ Revenir à l'inventaire d'aujourd'hui" : "↩ Reprendre l'inventaire précédent (" + dmyc(prec) + ")";
+}
+$("#repinv").addEventListener("click", async () => {
+  const cible = dateEl.value < auj() ? auj() : datePrecedente();
+  if (!cible) return;
+  if (operateur && !(await store.get("op:" + cible))) await store.set("op:" + cible, operateur);   // même opérateur, pas de nouvelle question
+  dateEl.value = cible;
+  dateEl.dispatchEvent(new Event("change"));
+  toast(cible === auj() ? "Inventaire d'aujourd'hui" : "Inventaire du " + cible.split("-").reverse().join("/") + " rouvert : continuez où vous vous étiez arrêté");
+});
 $("#repall").addEventListener("click", () => {
   const items = visible().filter(p => !isCounted(p.k) && dernierDe(p));
   if (!items.length) return toast("Rien à reprendre ici : tout est compté ou sans ancien comptage");
@@ -814,6 +835,7 @@ function render(){
 
   renderPlan();
   majZsel();
+  majRepinv();
   const total = PRODUCTS.filter(inService);
   $("#b-main").textContent = total.filter(p => isCounted(p.k)).length + " / " + total.length + " produits comptés";
   $("#b-sub").textContent = "inventaire du " + frDate() + (sync.msg ? " · " + sync.msg : "");
@@ -1475,6 +1497,38 @@ $("#bl-dl").addEventListener("click", () => {
   a.download = nom; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   toast("Fichier téléchargé : " + nom);
+});
+
+/* Les mêmes exports que l'inventaire matières premières. */
+function blTelecharger(nom, lignes){
+  const csv = "\uFEFF" + lignes.map(r => r.map(blChamp).join(",")).join("\r\n") + "\r\n";
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv], {type: "text/csv;charset=utf-8"}));
+  a.download = nom; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  toast(Math.max(0, lignes.length - 1) + " ligne(s) : " + nom);
+}
+function blComptesDuJour(){   // [{p, d, q}] : comptage du jour choisi (ou dernier connu si coché)
+  const j = $("#bl-jour").value, tous = $("#bl-dernier").checked;
+  return PRODUCTS.map(p => { const h = blEtat(p).hist, du = h.filter(x => x[0] === j).pop(), der = h.filter(x => x[0] <= j).pop(), x = du || (tous ? der : null); return x ? {p, d: x[0], q: x[1]} : null; }).filter(Boolean);
+}
+$("#bl-z").addEventListener("click", () => {
+  const j = $("#bl-jour").value;
+  blTelecharger("inventaire-consommables-zones-" + j + ".csv", [["Date de comptage","Zone","Code HH","Produit","Service","Unités par colis","Quantité (unités)","Compté le"],
+    ...blComptesDuJour().sort((a, b) => (a.p.z1 + a.p.n).localeCompare(b.p.z1 + b.p.n)).map(x => [j, x.p.z1 + (x.p.z2 ? "/" + x.p.z2 : ""), x.p.h, x.p.n, x.p.s, x.p.u, x.q, x.d])]);
+});
+$("#bl-ec").addEventListener("click", () => {
+  const j = $("#bl-jour").value;
+  blTelecharger("ecarts-hello-harel-consommables-" + j + ".csv", [["Code HH","Produit","Zone","Stock Hello Harel","Dernier comptage","Écart","Compté le"],
+    ...blComptesDuJour().filter(x => x.p.st != null && x.q !== x.p.st).sort((a, b) => Math.abs(b.q - b.p.st) - Math.abs(a.q - a.p.st)).map(x => [x.p.h, x.p.n, x.p.z1, x.p.st, x.q, x.q - x.p.st, x.d])]);
+});
+$("#bl-sc").addEventListener("click", () => {
+  blTelecharger("produits-sans-code-HH-" + $("#bl-jour").value + ".csv", [["Produit","Service","Zone","Code saisi"],
+    ...PRODUCTS.filter(p => !(p.h && HHMAP[p.h])).map(p => [p.n, p.s, p.z1, p.h || ""])]);
+});
+$("#bl-col").addEventListener("click", () => {
+  blTelecharger("unites-HH-en-colis-" + $("#bl-jour").value + ".csv", [["Code HH","Produit","Service","Unité HH","Unités par colis"],
+    ...PRODUCTS.filter(p => p.h && HHMAP[p.h] && HHMAP[p.h][3]).map(p => [p.h, p.n, p.s, HHMAP[p.h][1], p.u])]);
 });
 $("#bl-cp").addEventListener("click", () => {
   const txt = blCsv().replace(/^﻿/, ""), t = $("#bl-csv");
