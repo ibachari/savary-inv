@@ -124,6 +124,10 @@ svg.map{display:block;width:100%;height:auto;background:#f7f8f4}
 .row.moved .flag{background:var(--alert);border-color:var(--alert);color:#fff}
 .total{flex:0 0 100%;font-family:"IBM Plex Mono",monospace;font-size:12px;color:var(--ink-2);border-top:1px dashed var(--line-2);padding-top:7px;display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
 .total b{color:var(--ink);font-weight:600}
+.total .mini{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.total .mini button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;font-size:12px;padding:7px 10px;min-height:36px;cursor:pointer}
+.total .mini button:hover{border-color:var(--accent);color:var(--accent)}
+.total .ref{display:block;font-size:11.5px;color:var(--ink-2);font-family:"IBM Plex Mono",monospace;margin-top:3px}
 .total .add{border:0;background:none;color:var(--accent);font-size:12px;font-family:"IBM Plex Mono",monospace;padding:4px 0;text-decoration:underline;text-underline-offset:3px}
 .loose{width:72px;height:44px;text-align:center;border:1px solid var(--line);border-radius:4px;font-family:"IBM Plex Mono",monospace;font-size:14px}
 /* cibles tactiles >= 44 px (mains gantees, debout) */
@@ -256,6 +260,7 @@ body.bl-on{padding-bottom:0}
   <div class="tools">
     <div class="search"><span aria-hidden="true" style="opacity:.45">⌕</span><input id="q" type="search" placeholder="Produit, fournisseur ou code…" autocomplete="off"></div>
     <button class="toggle" id="only" aria-pressed="false">Reste à compter</button>
+    <button class="toggle" id="repall" title="Remplit les produits pas encore comptés avec leur dernier comptage">↺ Reprendre le dernier inventaire</button>
     <button class="toggle" id="tout" aria-pressed="false" title="Produits jamais comptés et sans stock dans Hello Harel">Sans stock</button>
   </div>
 
@@ -563,6 +568,60 @@ async function reprendre(){
 }
 setInterval(() => { if (document.visibilityState === "visible" && navigator.onLine !== false) reprendre(); }, 120000);
 
+
+/* ---------- dernier inventaire + stock Hello Harel ---------- */
+/* Dernier comptage de chaque produit parmi les 60 jours précédents (jours passés gardés
+   sur l'appareil ; les deux derniers sont relus). Même règle que l'onglet Bilan. */
+let DER = {};   // norm(nom) -> {d: date, q: unités}
+const DER_CACHE = "dernier:co:v1", DER_JOURS = 60;
+const dmyc = d => d.slice(8) + "/" + d.slice(5, 7);
+function dernierDe(p){ return DER[norm(p.n)] || null; }
+function appliquerUnites(p, u){
+  u = Math.max(0, Math.round(Number(u) || 0));
+  if (!u) return {z: true, c: undefined, l: undefined};
+  const U = p.u || 1, c = Math.floor(u / U), l = u - c * U;
+  return {z: false, c: c || undefined, l: l || undefined};
+}
+function refsHtml(p){
+  const r = rec(p.k), t = totalUnits(p), d = dernierDe(p), btn = [], ref = [];
+  const compte = isCounted(p.k);
+  if (d){ ref.push("Dernier inventaire " + dmyc(d.d) + " : <b>" + nf(d.q) + "</b> u."); if (!compte || t !== d.q) btn.push(`<button data-act="same">Même stock que le dernier inventaire (${nf(d.q)})</button>`); }
+  if (p.st != null){ ref.push("Hello Harel : <b>" + nf(p.st) + "</b> u."); if (!compte || t !== p.st) btn.push(`<button data-act="samehh">Même stock que Hello Harel (${nf(p.st)})</button>`); }
+  return ref.length ? `<span class="ref">${ref.join(" · ")}</span><div class="mini">${btn.join("")}</div>` : "";
+}
+async function chargerDernier(){
+  if (!cfg.url) return;
+  let cache = {};
+  try { cache = JSON.parse(await store.get(DER_CACHE) || "{}") || {}; } catch (e) {}
+  const auj = new Date(), dates = [];
+  for (let i = 1; i <= DER_JOURS; i++){ const d = new Date(auj); d.setDate(d.getDate() - i); dates.push(d.toISOString().slice(0, 10)); }
+  const aLire = dates.filter((d, i) => i < 2 || !(d in cache));
+  for (let i = 0; i < aLire.length; i += 8){
+    await Promise.all(aLire.slice(i, i + 8).map(async d => {
+      try {
+        const u = cfg.url + "?action=inventaire&token=" + encodeURIComponent(cfg.token) + "&date=" + d + "&t=" + Date.now();
+        let r; try { r = await (await fetch(u, {redirect: "follow"})).json(); } catch (e1) { r = await jsonp(u); }
+        if (r && r.ok) cache[d] = (r.lignes || []).map(l => [l.n, l.q]);
+      } catch (e) {}
+    }));
+    // on sert déjà ce qu'on a trouvé, la suite se lit en arrière-plan
+    reconstruireDernier(cache, dates); render();
+  }
+  Object.keys(cache).forEach(d => { if (!dates.includes(d)) delete cache[d]; });
+  await store.set(DER_CACHE, JSON.stringify(cache));
+}
+function reconstruireDernier(cache, dates){
+  DER = {};
+  dates.filter(d => cache[d]).sort().forEach(d => cache[d].forEach(([n, q]) => { DER[norm(n)] = {d, q: Number(q) || 0}; }));
+}
+$("#repall").addEventListener("click", () => {
+  const items = visible().filter(p => !isCounted(p.k) && dernierDe(p));
+  if (!items.length) return toast("Rien à reprendre ici : tout est compté ou sans ancien comptage");
+  if (!confirm("Reprendre le dernier comptage pour " + items.length + " produit(s) pas encore comptés ? Vous pourrez les corriger un par un.")) return;
+  items.forEach(p => { state[p.k] = {...appliquerUnites(p, dernierDe(p).q)}; });
+  save(); render(); toast(items.length + " produit(s) repris du dernier inventaire");
+});
+
 /* ---------- calculs ---------- */
 const rec = k => state[k] || {};
 const isCounted = k => { const r = rec(k); return r.z === true || Number(r.c) > 0 || Number(r.l) > 0; };
@@ -715,6 +774,7 @@ function render(){
       <button class="flag" data-act="flag" title="Ce produit n'est pas dans la bonne zone" aria-label="Signaler une mauvaise zone">⚑</button>
       <button class="fiche" data-act="fiche" title="Conditionnement, fournisseur, retrait" aria-label="Fiche produit">⋯</button>
       <div class="total">
+        ${refsHtml(p)}
         <span>${(r.c || r.l) ? `<b>${nf(t)}</b> unités` : (r.z ? "<b>Stock nul</b>" : "en attente de comptage")}</span>
         ${r.l != null ? `<span>+ <input class="loose" inputmode="numeric" value="${r.l}" aria-label="Unités hors colis"> u. hors colis</span>`
                       : `<button class="add" data-act="loose">+ unités hors colis</button>`}
@@ -743,6 +803,12 @@ $("#list").addEventListener("click", e => {
   if (act === "zero") set(k, {z:!rec(k).z, c:undefined, l:undefined});
   if (act === "loose") set(k, {l:0});
   if (act === "flag") return openZone(k);
+  if (act === "same" || act === "samehh"){
+    const p = PRODUCTS.find(x => x.k === k), u = act === "same" ? dernierDe(p)?.q : p.st;
+    if (u == null) return;
+    set(k, appliquerUnites(p, u)); render();
+    return toast(act === "same" ? "Même stock que le dernier inventaire" : "Même stock que Hello Harel");
+  }
   if (act === "fiche") return openFiche(k);
   render();
 });
@@ -1468,6 +1534,7 @@ Photos.init(() => { if (document.activeElement?.tagName !== "INPUT" && !document
   const s = await store.get("svc");
   service = (s === null || s === undefined) ? null : s;
   await load();
+  chargerDernier();
   if (service === null) openSvc();
   if (cfg.url) pullCatalogue(true);
 })();
