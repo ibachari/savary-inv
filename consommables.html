@@ -534,18 +534,31 @@ async function reprendre(){
     if (!d.ok || date !== dateEl.value) return;
     const parNom = {};
     PRODUCTS.forEach(p => parNom[norm(p.n)] = p);
-    let n = 0;
+    let n = 0; const deplaces = [];
     Object.keys(state).forEach(k => { if (state[k].r) delete state[k]; });
     d.lignes.forEach(l => {
       const p = parNom[norm(l.n)];
       if (!p || state[p.k]) return;
       state[p.k] = l.q === 0 ? {z: true, r: 1} : {c: l.c || undefined, l: l.l || undefined, r: 1};
-      if (l.zc && l.zc !== p.z1 && l.zc !== p.z2) state[p.k].e = l.zc;
+      if (l.zc && l.zc !== p.z1 && l.zc !== p.z2){
+        /* Produit compté dans une autre zone que la sienne : il y est rangé
+           automatiquement (app + feuille Produits), sans passer par le ⚑.
+           Seulement pour l'inventaire du jour : un ancien comptage ne doit
+           pas défaire une zone corrigée depuis. */
+        if (date === new Date().toISOString().slice(0, 10) && ZONES_PLAN.includes(l.zc)){
+          const avant = p.z1;
+          p.z1 = l.zc;
+          if (!SEC[l.zc]) SEC[l.zc] = {c: l.zc, l: "Zone " + l.zc, n: "Autres"};
+          modifier({action: "zone", n: p.n, z1: l.zc});
+          deplaces.push(p.n + " : " + avant + " → " + l.zc);
+        } else state[p.k].e = l.zc;
+      }
       n++;
     });
     await store.set(key(), JSON.stringify(state));
     render();
-    if (n) toast(n + " produit(s) déjà comptés repris du classeur");
+    if (deplaces.length) toast(deplaces.length + " produit(s) rangé(s) dans la bonne zone : " + deplaces.slice(0, 3).join(" ; "));
+    else if (n) toast(n + " produit(s) déjà comptés repris du classeur");
   } catch (e) {}
 }
 setInterval(() => { if (document.visibilityState === "visible" && navigator.onLine !== false) reprendre(); }, 120000);
