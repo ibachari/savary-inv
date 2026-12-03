@@ -26,7 +26,7 @@ input[type=date]{background:var(--card);border:1px solid var(--line);border-radi
 .who{margin-left:auto;background:var(--ink);color:#fff;border:1px solid var(--ink);border-radius:99px;padding:6px 13px;min-height:38px;font-size:13px;font-weight:500}
 .tabs{display:flex;max-width:860px;margin:0 auto;padding:0 var(--pad)}
 .tabs a,.tabs button{flex:1;text-align:center;padding:9px 6px;font-size:13px;font-weight:600;text-decoration:none;color:var(--ink-2);border:0;background:none;border-bottom:2.5px solid transparent}
-.tabs .on{color:var(--ink);border-bottom-color:var(--accent)}
+.tabs .on{color:#fff;background:var(--accent);border-bottom-color:var(--accent);border-radius:var(--r) var(--r) 0 0}
 .sync{font-family:"IBM Plex Mono",monospace;font-size:10.5px;color:var(--ink-2);display:flex;align-items:center;gap:6px;justify-content:flex-end;padding:6px var(--pad) 0;max-width:860px;margin:0 auto}
 .dot{width:7px;height:7px;border-radius:50%;background:var(--line)}.dot.ok{background:var(--accent)}.dot.wait{background:var(--signal)}.dot.err{background:var(--alert)}
 h1{font-family:"Barlow Condensed",sans-serif;font-size:26px;margin:16px 0 4px}
@@ -43,7 +43,7 @@ h1{font-family:"Barlow Condensed",sans-serif;font-size:26px;margin:16px 0 4px}
 .btn{background:var(--accent);color:#fff;border:0;border-radius:var(--r);padding:10px 14px;font-weight:600;min-height:42px}
 .btn.ghost{background:var(--card);color:var(--ink);border:1px solid var(--line)}
 .chips button{border:1px solid var(--line);background:var(--card);border-radius:99px;padding:6px 12px;font-size:12.5px}
-.chips button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.chips button[aria-pressed=true]{background:var(--accent);color:#fff;border-color:var(--accent)}
 .p{background:var(--card);border:1px solid var(--line);border-radius:8px;margin:10px 0;padding:12px 14px}
 .p.done{border-left:5px solid var(--accent)}
 .p.st-r{border-left:6px solid #c0392b}.p.st-o{border-left:6px solid #e67e22}.p.st-v{border-left:6px solid #2e8b57}
@@ -605,17 +605,49 @@ function lignesBilan(){
   return Object.values(par).sort((a, b) => a.p.n.localeCompare(b.p.n, "fr"));
 }
 let bz = "";
+/* Bilan à jour : tous les inventaires validés du mois, lus automatiquement. Pour chaque produit et chaque zone, le DERNIER comptage du mois fait foi ;
+   ce qui est compté aujourd'hui l'emporte. Rien n'est écrit : c'est un affichage (les exports CSV / brouillon HH restent ceux du jour). */
+const MOIS = {rows: null, mois: "", t: 0, en: false};
+async function chargerMois(){
+  const mois = S.date.slice(0, 7); if (MOIS.mois === mois && Date.now() - MOIS.t < 60000) return;
+  if (!SYNC.url || navigator.onLine === false || MOIS.en) return;
+  MOIS.en = true; try { await lireMois(mois); } finally { MOIS.en = false; }
+}
+async function lireMois(mois){
+  const jours = []; for (let d = new Date(mois + "-01T12:00:00Z"); d.toISOString().slice(0, 10) <= S.date; d.setUTCDate(d.getUTCDate() + 1)) jours.push(d.toISOString().slice(0, 10));
+  const par = {};
+  for (let i = 0; i < jours.length; i += 8){
+    const res = await Promise.all(jours.slice(i, i + 8).map(async d => { try { return [d, (await appel("lire", {date: d})).rows || []]; } catch (e) { return [d, null]; } }));
+    if (res.some(r => r[1] === null)) return;
+    for (const [d, rows] of res) for (const x of rows){
+      const [dd, z, id] = x.cle.split("|"); if (dd !== d || !ZONES.some(zz => zz.c === z)) continue;
+      let f = {}; try { f = JSON.parse(x.formats || "{}"); } catch (e) {} if (f._m) { delete par[z + "|" + id]; continue; }
+      par[z + "|" + id] = {id: Number(id), z, d, q: Number(x.total) || 0};
+    }
+  }
+  MOIS.rows = par; MOIS.mois = mois; MOIS.t = Date.now(); if (tab === "bil") bilan();
+}
+function fusionMois(L){
+  if (!MOIS.rows || MOIS.mois !== S.date.slice(0, 7)) return L;
+  const par = {};
+  for (const k in MOIS.rows){ const m = MOIS.rows[k]; if (!(m.q > 0) || !PID[m.id]) continue; const r = par[m.id] = par[m.id] || {p: PID[m.id], t: 0, zones: {}, dates: {}}; r.zones[m.z] = m.q; r.dates[m.z] = m.d; }
+  for (const r of L){ const o = par[r.p.id] = par[r.p.id] || {p: r.p, t: 0, zones: {}, dates: {}};
+    for (const z in r.zones){ if (z === REP.c) continue; o.zones[z] = r.zones[z]; o.dates[z] = S.date; } }
+  return Object.values(par).map(r => ({...r, t: Object.values(r.zones).reduce((a, v) => a + v, 0)})).sort((a, b) => a.p.n.localeCompare(b.p.n, "fr"));
+}
 function bilan(){
-  let L = lignesBilan(); if (bz) L = L.filter(r => r.zones[bz] != null); const nz = {};
+  chargerMois();
+  let L = fusionMois(lignesBilan()); if (bz) L = L.filter(r => r.zones[bz] != null); const nz = {};
   ZONES.forEach(z => nz[z.c] = avancement(z.c));
   $("#main").innerHTML = `<h1>Bilan du ${S.date.split("-").reverse().join("/")}</h1>
+  <p class="sub">Quantités à jour : dernier comptage validé de chaque produit, par zone, sur tous les inventaires du mois.${MOIS.rows && MOIS.mois === S.date.slice(0, 7) ? "" : " Lecture des inventaires du mois…"}</p>
   <div class="card"><table><tr><th>Zone</th><th class="n">Comptés</th><th class="n">Prévus</th></tr>${ZONES.map(z => `<tr><td>${esc(z.n)}</td><td class="n">${nz[z.c][0]}</td><td class="n">${nz[z.c][1]}</td></tr>`).join("")}</table></div>
   ${Object.keys(S.xf).length ? `<div class="card"><b>Fournisseurs ajoutés, à reporter dans le catalogue d'achat HH (${Object.values(S.xf).reduce((n, l) => n + l.length, 0)})</b>${Object.entries(S.xf).map(([id, l]) => l.map(n => `<div class="row"><label>${esc(PID[id]?.n)}<em>${esc(n)}</em></label></div>`).join("")).join("")}</div>` : ""}
   ${Object.keys(S.rm).length ? `<div class="card"><b>À retirer de la fiche produit dans Hello Harel (${Object.values(S.rm).reduce((n, l) => n + l.length, 0)})</b>${Object.entries(S.rm).map(([id, l]) => l.map(x => `<div class="row"><label>${esc(PID[id]?.n)}<em>${esc(x.n)} · ${esc(x.m)}${x.t ? " · " + esc(x.t) : ""}</em></label></div>`).join("")).join("")}</div>` : ""}
   <div class="card"><div class="bar"><button class="btn" id="csv">Télécharger le CSV d'import Hello Harel</button><button class="btn ghost" id="csv2">Détail par zone (CSV)</button><button class="btn ghost" id="csv5">Fournisseurs à ajouter au catalogue d'achat HH (CSV)</button><button class="btn ghost" id="csv4">Conditionnements à retirer dans HH (CSV)</button><button class="btn ghost" id="csv3">Arrivages reçus à rentrer (CSV)</button></div>
   <p class="sub">Dans Hello Harel : Stock › Inventaires › créer l'inventaire, « Importer », choisir ce fichier. Les produits présents dans deux zones sont additionnés.</p></div>
   <div class="bar sels"><label>Zone<select id="sel-bz"><option value="">Toutes les zones</option>${opts(ZONES.map(z => [z.c, z.n]), bz)}</select></label></div>
-  <div class="card"><table><tr><th>Produit</th><th class="n">Total</th><th>Par zone</th></tr>${L.map(r => `<tr><td>${esc(r.p.n)}</td><td class="n">${fmt(r.t)} ${UN[r.p.b]}</td><td>${Object.entries(r.zones).map(([z, t]) => `${z === REP.c ? "SB " + dmy(S.repSrc?.date).slice(0, 5) : z} ${fmt(t)}`).join(" · ")}</td></tr>`).join("") || `<tr><td colspan="3">Rien de compté à cette date.</td></tr>`}</table></div>`;
+  <div class="card"><table><tr><th>Produit</th><th class="n">Total</th><th>Par zone</th></tr>${L.map(r => `<tr><td>${esc(r.p.n)}</td><td class="n">${fmt(r.t)} ${UN[r.p.b]}</td><td>${Object.entries(r.zones).map(([z, t]) => `${z === REP.c ? "SB " + dmy(S.repSrc?.date).slice(0, 5) : z}${r.dates && r.dates[z] && r.dates[z] !== S.date ? " " + dmy(r.dates[z]).slice(0, 5) : ""} ${fmt(t)}`).join(" · ")}</td></tr>`).join("") || `<tr><td colspan="3">Rien de compté à cette date.</td></tr>`}</table></div>`;
 }
 const champ = c => `"${String(c ?? "").replace(/"/g, '""')}"`;
 function telecharger(nom, lignes){
