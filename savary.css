@@ -1,0 +1,62 @@
+/* Charte commune de l'inventaire Savary : comptage (compter.html) et bilan. */
+:root{--ink:#12211d;--ink-2:#55615c;--paper:#eef0ea;--card:#fff;--line:#d6dbd0;--line-2:#e7eae2;--accent:#0f6b57;--accent-soft:#e1efe9;--warn:#a6561b;--alert:#b3261e;--r:10px}
+*{box-sizing:border-box}html,body{margin:0;background:var(--paper);color:var(--ink)}
+body{font:15px/1.4 "IBM Plex Sans",system-ui,-apple-system,sans-serif;padding-bottom:48px;-webkit-text-size-adjust:100%}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2.5px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}
+.head{position:sticky;top:0;z-index:30;background:var(--paper);border-bottom:1px solid var(--line)}
+.head-in{max-width:900px;margin:0 auto;padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.mark{display:flex;align-items:center;gap:10px;margin-right:auto;min-width:0}
+.mark img{height:20px;width:auto;display:block}
+.dans-portail .mark{display:none}
+.dans-portail .head select{margin-right:auto}
+.mark h1{margin:0;font-family:"Barlow Condensed",sans-serif;font-size:26px;line-height:1;font-weight:700;text-transform:uppercase;letter-spacing:.02em;white-space:nowrap}
+.head select{min-height:42px;border:1px solid var(--line);border-radius:var(--r);padding:0 30px 0 12px;background:var(--card);font-weight:600;max-width:100%}
+.pill{min-height:42px;padding:0 14px;border-radius:var(--r);border:1px solid var(--line);background:var(--card);cursor:pointer;font-weight:600;white-space:nowrap}
+.pill.go{background:var(--accent);border-color:var(--accent);color:#fff}.pill:disabled{opacity:.6}
+.prog{height:4px;background:var(--line-2)}.prog i{display:block;height:100%;width:0;background:var(--accent);transition:width .25s}
+.wrap{max-width:900px;margin:0 auto;padding:14px 16px}
+.outils{display:flex;gap:8px;align-items:center}
+.search{flex:1;min-width:0;min-height:46px;border:1px solid var(--line);border-radius:var(--r);padding:8px 14px;background:var(--card);font-size:16px}
+.cats{display:flex;gap:6px;overflow-x:auto;padding:10px 0 4px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.cats::-webkit-scrollbar{display:none}
+.chip{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:4px 13px;border:1px solid var(--line);border-radius:999px;background:var(--card);cursor:pointer;font-size:14px;white-space:nowrap}
+.chip small{font-family:"IBM Plex Mono",monospace;font-size:11px;color:var(--ink-2)}
+.chip.fini small{color:var(--accent);font-weight:600}
+.chip[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}.chip[aria-pressed=true] small{color:#fff;opacity:.8}
+.etat{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:var(--ink-2);margin:8px 0 0}.etat b{color:var(--ink)}
+.sync::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--line);margin-right:6px;vertical-align:1px}
+.sync.ok::before{background:var(--accent)}.sync.wait::before{background:#d9a400}.sync.err::before{background:var(--alert)}.sync.err{color:var(--alert)}
+h2.sec{font-family:"Barlow Condensed",sans-serif;font-size:20px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;margin:22px 0 8px;color:var(--ink)}
+.list{display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.row{display:flex;gap:12px;align-items:center;padding:10px 12px;border-top:1px solid var(--line-2);border-left:4px solid transparent}
+.row:first-child{border-top:0}
+.row.ok{border-left-color:var(--accent);background:linear-gradient(90deg,var(--accent-soft),transparent 40%)}
+.row .id{flex:1;min-width:0}
+.row .nm{font-weight:600;line-height:1.25}
+.row .mt{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:12px;color:var(--ink-2);margin-top:3px}
+.row .mt .carac{flex-basis:100%;color:var(--ink)}.row .mt .bas{color:var(--alert);font-weight:600}.row .mt .note{flex-basis:100%;color:var(--warn)}
+.row .mt .pale{opacity:.65;font-style:italic}.row .mt .qui{color:var(--accent);font-weight:600}
+.saisie{display:flex;align-items:center;gap:4px;flex:none}
+.saisie label{display:flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:var(--r);background:var(--paper);padding:0 10px 0 4px;min-height:46px}
+.saisie label:focus-within{border-color:var(--accent);background:#fff;box-shadow:0 0 0 2px var(--accent-soft)}
+.saisie input{width:84px;border:0;background:transparent;min-height:44px;font-family:"IBM Plex Mono",monospace;font-size:18px;text-align:right;-moz-appearance:textfield}
+.saisie input::-webkit-outer-spin-button,.saisie input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.saisie input:focus{outline:none}
+.saisie span{font-size:12px;color:var(--ink-2);white-space:nowrap}
+.saisie.double input{width:56px}.saisie .plus{color:var(--ink-2)}
+.vide{padding:40px 0;text-align:center;color:var(--ink-2)}
+dialog{border:1px solid var(--line);border-radius:14px;padding:20px;max-width:520px;width:calc(100% - 24px);background:var(--card);color:var(--ink)}dialog::backdrop{background:rgba(18,33,29,.5)}
+dialog h2{font-family:"Barlow Condensed",sans-serif;font-size:24px;margin:0 0 6px}dialog p{font-size:14px;color:var(--ink-2)}
+dialog input{width:100%;min-height:46px;border:1px solid var(--line);border-radius:var(--r);padding:8px 12px;font-size:16px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:var(--r);border:1px solid var(--accent);background:var(--accent);color:#fff;font-weight:600;cursor:pointer;text-decoration:none}
+.btn.ghost{background:var(--card);color:var(--ink);border-color:var(--line)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:var(--r);opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;z-index:50}.toast.on{opacity:1}
+@media (max-width:600px){
+  .head-in{padding:8px 12px;gap:6px}.wrap{padding:10px 12px}
+  .mark{flex:1 1 100%}.mark h1{font-size:22px}
+  .head select{flex:1 1 0;min-width:0}.pill{padding:0 11px}
+  .row{gap:8px;padding:9px 10px}.row:has(.double){flex-wrap:wrap}.row:has(.double) .id{flex-basis:100%}.saisie.double{margin-left:auto}.saisie.double input{width:64px!important}.row .nm{font-size:14px}.saisie input{width:70px}.saisie.double input{width:44px}.saisie label{padding:0 6px 0 2px}
+}

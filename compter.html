@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Inventaire — Maison Savary</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="icon" type="image/png" sizes="32x32" href="brand/favicon-32.png">
+<link rel="stylesheet" href="savary.css">
+</head>
+<body>
+<header class="head">
+  <div class="head-in">
+    <div class="mark"><img src="brand/logo-noir.png" alt="Maison Savary" id="logo"><h1 id="titre">Inventaire</h1></div>
+    <select id="mois" aria-label="Mois de l'inventaire"></select>
+    <button class="pill" id="who">Qui compte ?</button>
+    <button class="pill go" id="valider">Valider</button>
+  </div>
+  <div class="prog"><i id="prog"></i></div>
+</header>
+<main class="wrap">
+  <div class="outils">
+    <input class="search" id="q" type="search" placeholder="Rechercher un produit ou un code" aria-label="Rechercher">
+    <button class="chip" id="rest" aria-pressed="false">Reste à compter</button>
+  </div>
+  <div class="cats" id="cats"></div>
+  <p class="etat" id="etat"></p>
+  <div id="liste"><p class="vide">Chargement…</p></div>
+</main>
+<div class="toast" id="toast"></div>
+<script src="catalogue.js"></script>
+<script src="produits-finis-data.js"></script>
+<script src="pf-congelateur.js"></script>
+<script>
+/* Inventaire mensuel, une page pour les trois sections (?s=mp | co | pf).
+   Un inventaire = un mois. Chaque produit a UNE quantité par mois : un nouveau comptage écrase le précédent.
+   Comptages : table n8n partagée, clé AAAA-MM-01|MMP|id (MCO pour les consommables, MPF pour les produits finis).
+   « Valider » : brouillon d'inventaire Hello Harel via le relais (jamais validé dans HH) ;
+   pour les consommables, le classeur Google et l'annonce Slack sont aussi mis à jour, comme avant. */
+const SECTIONS = {
+  mp: {titre: "Matières premières", zone: "MMP", hh: "MP"},
+  co: {titre: "Consommables", zone: "MCO", hh: "CONSO"},
+  pf: {titre: "Produits finis", zone: "MPF", hh: "PF"},
+};
+const SEC = SECTIONS[new URLSearchParams(location.search).get("s")] ? new URLSearchParams(location.search).get("s") : "mp";
+const CFG = SECTIONS[SEC];
+const SYNC = {url: "https://n8n.srv994189.hstgr.cloud/webhook/inventaire-mp", token: "6479e2122ab6"};
+const HHW = {url: "https://inventaire-mp-hh.paul-5af.workers.dev", token: "bf30b62e7435b2f81745364f"};
+const CO = {url: "https://script.google.com/macros/s/AKfycbzIhPZnwo3rPl2dNxVK0VTRii2EiRQEtt68mEFoLvzm3RilfeI3WRfo79ZNUx-vvQhG/exec", token: "553171"};
+const SLACK_CO = "https://n8n.srv994189.hstgr.cloud/webhook/inventaire-emballage-4c81f2ae";
+const KEY = "inv-mois-v1:" + SEC;
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+const fmt = n => (Math.round(n * 1000) / 1000).toLocaleString("fr-FR");
+const dmy = d => d ? d.slice(8, 10) + "/" + d.slice(5, 7) + "/" + d.slice(0, 4) : "";
+const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+const norm = s => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/œ/g, "oe").replace(/æ/g, "ae");
+const MOIS_NOMS = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
+const nomMois = m => MOIS_NOMS[Number(m.slice(5, 7)) - 1] + " " + m.slice(0, 4);
+const finMois = m => { const d = new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7), 0)); return d.toISOString().slice(0, 10); };
+function toast(m){ const t = $("#toast"); t.textContent = m; t.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("on"), 2800); }
+if (window.top !== window) document.body.classList.add("dans-portail");   // dans les onglets, le logo est déjà en haut
+document.title = CFG.titre + " — Inventaire Savary";
+$("#titre").textContent = CFG.titre;
+
+/* ---------- catégories (mêmes règles que les anciennes pages) ---------- */
+const CAT_MP = [
+  ["Boissons", /vittel|\b(pellegrino|coca|oasis|orangina|fuzetea|ice tea|jus|eau|schweppes|limonade|soda|sirop)\b/],
+  ["Chocolat & cacao", /\b(chocolat|cacao|gianduja|nibs|couverture|schokinag|barry|callebaut)\b|pain chocolat/],
+  ["Légumes & herbes", /\b(tomate|tomates|tom|carotte|aubergine|courgette|salade|sal|concombre|poivron|persil|celeri|epinard|oignon(?! frit)|oignons|echalotes|ciboulette|cerfeuil|aneth|basilic|menthe|coriandre|verveine|champignon|forestier|batavia|roquette|sucrine|iceberg|mini)\b|pomme de terre/],
+  ["Huiles, sauces & condiments", /\b(huile|sauce|moutarde|ketchup|mayonnaise|vinaigre|vinaigrette|cornichon|pesto|olive|olives|caesar|barbecue)\b|creme vinaigre|oignon frit/],
+  ["Épices & arômes", /\b(epice|epices|cannelle|curry|paprika|origan|gingembre|vanille|matcha|the|curcuma|poivre|piment|muscade|safran|arome|ail|laurier|thym|romarin|estragon)\b/],
+  ["Charcuterie & viandes", /\b(jambon|lardon|lardons|chorizo|rosette|pastrami|boeuf|poulet|porc|viande|saucisse|roti|thon|echine)\b/],
+  ["Fruits & purées", /\b(puree|fruit|fruits|abricot|abricots|figue|cranberries|framboise|citron|orange|pomme|poire|banane|raisin|griotte|mangue|fraise|rhubarbe|litchi|passion|clementine|marron|confit|confits|pruneau|cerise|peche|ananas|kiwi|myrtille|cassis)\b/],
+  ["Levures & texturants", /levure|chimique|tradextra|\b(baking|pectine|gelatine|gomme|galligum|agar|novation|ameliorant|enzymes|acide|fipure|fibre|komplet|trennemulsion|emulsion|colorant|glacage|gelifiant|stabilisant|bicarbonate)\b/],
+  ["Produits laitiers & œufs", /\b(lait|creme|beurre|oeuf|oeufs|mascarpone|philadelphia|fromage|emmental|cheddar|parmesan|feta|chevre|mozzarella|tomme|moret|tost|comte|jaune d oeuf|blanc oeuf|yaourt|ricotta|raclette|gruyere)\b/],
+  ["Fruits secs, pralinés & pâtes", /\b(noisette|noisettes|amande|amandes|pistache|noix|pecan|pignon|praline|nougat|calisson|coco|cerneau|cerneaux|caraque|speculoos)\b|pate de (noisette|pistache|sesame|praline)/],
+  ["Sucres & édulcorants", /\b(sucre|cassonade|vergeoise|glucose|trimoline|miel|inuline|dextrose|fondant|isomalt|sorbitol)\b/],
+  ["Farines, céréales & graines", /\b(farine|semoule|amidon|son|flocons|gruau|malt|sesame|tournesol|courges|lin|graines|mais|avoine)\b/],
+  ["Épicerie", /\b(penne|spaghetti|pates|riz|basmati|wrap|sel|baton|perle)\b/],
+];
+const CAT_CO = [
+  ["Gants & tenues jetables", /gant|charlotte|surchauss|blouse|combinaison|tablier|cache.?barbe|masque|kit visiteur|mocassin|poches? jetable/],
+  ["Nettoyage & désinfection", /nettoy|d[ée]sinf|d[ée]tergent|d[ée]capant|d[ée]tartrant|lessive|liquide vaisselle|vaisselle|lavette|[ée]ponge|spirale|brosse|balai|raclette|manche|pastille|gel |gha|lingette|lotion|tablette linge|spray|pulv[ée]ris|javel|bionym|dkap|dkal|degraiss|d[ée]graiss|plongy|klean|multi.?des|deterquat|gel wc|grattoir|distrib|savon|adoucisseur|sel pour|serpill/],
+  ["Papier, hygiène & sacs poubelle", /papier toilette|essuyage|sac poubelle|sacs poubelle|sp 150|poubelle|toilet|mouchoir|sac \d+l|sac pebd/],
+  ["Moules & ustensiles", /moule|tph|cadre|grille inox|plaque (?:or|alu)|cagette|bac de r[ée]tention|palette|pani.?tourte|marquis|baronnet|octo|nordia|golden/],
+  ["Papiers de cuisson", /papier (?:sulfuris|cuisson|ingraiss|mousseline|plissé|plisse|de calage|calage|brun)|sulfuris|intercalaire|toile de|bobine papier|papier\./],
+  ["Gobelets, bols & contenants", /gobelet|bol |bol$|bouteil|flacon|couv(?:ercle)? ?gobelet|couvercle|porte gobelet|pot |barquette|verrine|contenant|bocal|ramequin/],
+  ["Boîtes & cartons", /bo[iî]te|carton|fond carton|packaging individuel|boites? [àa] part|bp\d|gallia|d20|a1[0-9]|cadre carton|lebhar|couvercle (?:apet|blanc)|b\.int|coffret|rectangle/],
+  ["Sacs & sachets", /sac |sacs|sachet|balluchon|croissant|kraft brun poign|housse|poche/],
+  ["Films, rubans & étiquettes", /film|ruban|[ée]tiquette|adh[ée]sif|rond simple face|languette|feuilles? a4|navigator|papier a4/],
+];
+const catMP = n => { const t = norm(n).replace(/[^a-z0-9]+/g, " ").trim(); return (CAT_MP.find(([, re]) => re.test(t)) || ["Autres"])[0]; };
+const catCO = (n, f) => { const t = (n + " " + (f || "")).toLowerCase(); return (CAT_CO.find(([, re]) => re.test(t)) || ["Divers"])[0]; };
+const FAM_FINIS = [["Flans", /flan/], ["Fondants", /fondant/], ["Cookies", /cookie/], ["Pains d'épices", /pain d.?epices/], ["Pains & brioches", /pain|ciabatta|focaccia|brioche|camb|tradi|bara/]];
+const FAM_INTER = [["Levains & recettes", /levain|recette|graine/], ["Appareils & garnitures", /appareil|crumble|confit|poche|creme/], ["Pâtes", /pate|brioche/]];
+function catPF(cat, code, n){
+  const l = norm(n), e = /surgel/i.test(cat) || /^s\//i.test(code) ? "surgelés" : /frais/i.test(cat) || /^f\//i.test(code) ? "frais" : /interm/i.test(cat) || /poche|confit|appareil|pate|recette/.test(l) ? "inter" : "";
+  if (e === "inter") return "Intermédiaires · " + (FAM_INTER.find(([, re]) => re.test(l)) || ["autres"])[0];
+  return (FAM_FINIS.find(([, re]) => re.test(l)) || ["Autres produits"])[0] + (e ? " " + e : "");
+}
+const finale = c => /^(Autres|Divers)/.test(c) ? 1 : 0;
+const ordreCat = (a, b) => finale(a) - finale(b) || a.localeCompare(b, "fr");
+const hashId = s => { let h = 0; for (const c of norm(s)) h = (h * 31 + c.charCodeAt(0)) % 600000; return 300000 + h; };   // conso sans fiche HH
+const UNITE = {kg: "kg", L: "L", u: "u"};
+
+/* ---------- catalogue de la section ---------- */
+let PROD = [];
+function catalogueMP(){
+  return MP.map(([id, c, n, b]) => ({id, hh: id, c, n, u: UNITE[b] || b, cat: catMP(n), arr: ARR[id] || ""}));
+}
+function cataloguePF(){
+  const K = typeof PF_CONGEL !== "undefined" ? PF_CONGEL : {};
+  return [...PF.map(([id, c, n, cat, u]) => { const k = K[id] || {};
+      return {id, hh: id, c, n, u: u === "Unité" ? "u" : (u || "u"), cat: catPF(cat, c, n), arr: FAB[id] || "", par: k.par || 0, colis: k.colis, min: k.min, rub: k.rub, poids: k.poids, lieu: k.lieu, note: k.note}; }),
+    ...(typeof PF_HORS !== "undefined" ? PF_HORS : []).map(x => ({id: x.id, hh: null, c: "", n: x.n, u: x.u, cat: "Viennoiseries non garnies", arr: "", min: x.min, rub: x.rub, note: "Pas de fiche produit fini dans Hello Harel"}))];
+}
+function catalogueCO(L){
+  const vus = new Set(), pris = new Set();   // deux fiches du classeur sur le même code HH : la seconde garde un identifiant propre (le brouillon HH additionne)
+  return L.filter(p => p.n && !vus.has(norm(p.n)) && vus.add(norm(p.n))).map(p => {
+    const h = String(p.h ?? "").trim(), pid = CO_PID[h] || Number((/^id(\d+)$/.exec(h) || [])[1]) || null, enColis = CO_COLIS.includes(h);
+    const id = pid && !pris.has(pid) ? pid : hashId(p.n); pris.add(id);
+    return {id, hh: pid, c: h, n: p.n, u: "u", par: Number(p.u) > 1 ? Number(p.u) : 0, hhColis: enColis,
+      uc: Number(p.u) || 1, cat: catCO(p.n, p.f), arr: pid ? ARR[pid] || "" : "", z: p.z1 || "", s: p.s || ""};
+  });
+}
+async function charger(){
+  if (SEC === "mp") PROD = catalogueMP();
+  else if (SEC === "pf") PROD = cataloguePF();
+  else {
+    let L = null; try { L = JSON.parse(localStorage.getItem("co-cat") || "null"); } catch (e) {}
+    if (L) PROD = catalogueCO(L);
+    try { const r = await (await fetch(CO.url + "?action=getData&token=" + CO.token + "&t=" + Date.now())).json();
+      if (r.p?.length){ L = r.p; try { localStorage.setItem("co-cat", JSON.stringify(L)); } catch (e) {} PROD = catalogueCO(L); } }
+    catch (e) { if (!L) toast("Liste des consommables indisponible (hors ligne)"); }
+  }
+  PROD.sort((a, b) => ordreCat(a.cat, b.cat) || a.n.localeCompare(b.n, "fr"));
+  PROD.forEach(p => p.s_ = norm(p.n + " " + p.c + " " + p.cat));
+}
+const PID = () => Object.fromEntries(PROD.map(p => [p.id, p]));
+
+/* ---------- mois ---------- */
+const moisCourant = () => today().slice(0, 7);
+function listeMois(){ const L = []; let [a, m] = moisCourant().split("-").map(Number); for (let i = 0; i < 12; i++){ L.push(a + "-" + String(m).padStart(2, "0")); if (--m === 0){ m = 12; a--; } } return L; }
+
+/* ---------- état local ---------- */
+let S = {who: "", c: {}, pending: {}, inv: {}, cat: "", rest: false};
+try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
+let MOIS = moisCourant();   // le mois se met tout seul : toujours le mois en cours à l'ouverture
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+const cles = () => (S.c[MOIS] ||= {});
+const fait = id => cles()[id]?.q != null;
+const cleTable = (m, id) => m + "-01|" + CFG.zone + "|" + id;
+
+/* ---------- synchro (table n8n) ---------- */
+const appel = async (a, o) => (await fetch(SYNC.url + "?token=" + SYNC.token + "&a=" + a + "&q=" + encodeURIComponent(JSON.stringify(o)))).json();
+function etatSync(t, cl){ $("#etat").dataset.s = cl || ""; $("#etat").dataset.t = t; majEtat(); }
+function envoyer(id){ S.pending[MOIS + "|" + id] = 1; save(); etatSync("enregistrement…", "wait"); clearTimeout(envoyer.t); envoyer.t = setTimeout(vider, 1200); }
+async function vider(){
+  if (navigator.onLine === false) return etatSync("hors ligne — gardé sur cet appareil", "err");
+  const P = PID();
+  for (const k of Object.keys(S.pending)){
+    const [m, ids] = k.split("|"), id = Number(ids), c = (S.c[m] || {})[id] || {q: null}, p = P[id];
+    try {
+      const r = await appel("ecrire", {cle: cleTable(m, id), date: m + "-01", zone: CFG.zone, produit_id: id, produit: p?.n || c.n || "", code: p?.c || "",
+        formats: JSON.stringify(c.q == null ? {_vide: 1} : {cat: p?.cat || c.cat, hh: p?.hh || 0, ...(c.col != null ? {col: c.col, ux: c.ux, par: p?.par} : {}), ...(c.pu != null ? {pu: c.pu} : {})}),
+        vrac: 0, total: c.q ?? 0, unite: p?.u || "", lot: "", dlc: "", compte_par: c.who || S.who, maj: new Date(c.t || Date.now()).toISOString()});
+      if (!r.ok) throw new Error(r.motif);
+      delete S.pending[k]; save();
+    } catch (e) { return etatSync("envoi en attente — gardé sur cet appareil", "err"); }
+  }
+  etatSync("enregistré", "ok");
+}
+async function lire(){
+  const m = MOIS;
+  try {
+    const r = await appel("lire", {date: m + "-01"}); let n = 0;
+    for (const x of r.rows || []){
+      const [d, z, ids] = x.cle.split("|"); if (d !== m + "-01" || z !== CFG.zone) continue;
+      const id = Number(ids); if (S.pending[m + "|" + id]) continue;
+      const loc = (S.c[m] ||= {})[id], t = Date.parse(x.maj) || 0; if (loc && (loc.t || 0) >= t) continue;
+      let f = {}; try { f = JSON.parse(x.formats || "{}"); } catch (e) {}
+      S.c[m][id] = {q: f._vide ? null : Number(x.total) || 0, col: f.col, ux: f.ux, who: x.compte_par, t, n: x.produit}; n++;
+    }
+    save(); etatSync("enregistré", "ok"); if (n && m === MOIS) rendre();
+  } catch (e) { etatSync("hors ligne", "err"); }
+}
+
+/* ---------- affichage ---------- */
+function majEtat(){
+  const n = PROD.filter(p => fait(p.id)).length, t = PROD.length;
+  $("#prog").style.width = (t ? n / t * 100 : 0) + "%";
+  const s = $("#etat").dataset;
+  $("#etat").innerHTML = `<span><b>${n} / ${t}</b> comptés en ${nomMois(MOIS).toLowerCase()}</span><span class="sync ${s.s || ""}">${esc(s.t || "")}</span>`;
+}
+function saisie(p){
+  const c = cles()[p.id] || {};
+  if (p.par) return `<div class="saisie double">
+      <label><input type="number" inputmode="numeric" min="0" step="1" data-col="${p.id}" value="${c.col ?? ""}" placeholder="0"><span>${p.colis && /cagette/.test(p.colis) ? "cag." : "colis"} ×${p.par}</span></label>
+      <span class="plus">+</span>
+      <label><input type="number" inputmode="numeric" min="0" step="any" data-ux="${p.id}" value="${c.ux ?? ""}" placeholder="0"><span>u</span></label></div>`;
+  return `<div class="saisie"><label><input type="number" inputmode="decimal" min="0" step="any" data-q="${p.id}" value="${c.q ?? ""}" placeholder="—"><span>${p.u === "col" ? "colis" : esc(p.u)}</span></label></div>`;
+}
+function meta(p){
+  const c = cles()[p.id], ok = c?.q != null;
+  const arr = p.arr ? (SEC === "pf" ? "Dernière fabrication " : "Dernier arrivage ") + dmy(p.arr) : (SEC === "pf" ? "Pas de fabrication connue" : "Aucun arrivage dans Hello Harel");
+  const carac = [p.rub, p.poids, p.colis, p.min ? "mini " + fmt(p.min) : "", p.lieu].filter(Boolean).join(" · ");
+  const bas = ok && p.min && c.q < p.min;
+  return `${carac ? `<span class="carac">${esc(carac)}</span>` : ""}<span class="${p.arr ? "" : "pale"}">${arr}</span>${ok ? `<span class="qui">✓ ${p.par ? fmt(c.q) + " " + (p.u === "u" ? "pièces" : esc(p.u)) + " · " : ""}${esc(c.who || "")}</span>` : ""}${bas ? `<span class="bas">sous le stock mini</span>` : ""}${p.note ? `<span class="note">${esc(p.note)}</span>` : ""}`;
+}
+const ligne = p => `<div class="row${fait(p.id) ? " ok" : ""}" data-id="${p.id}"><div class="id"><div class="nm">${esc(p.n)}</div><div class="mt">${meta(p)}</div></div>${saisie(p)}</div>`;
+function visibles(){
+  const q = norm($("#q").value).split(/\s+/).filter(Boolean);
+  return PROD.filter(p => (!S.cat || p.cat === S.cat || q.length) && (!S.rest || !fait(p.id)) && q.every(w => p.s_.includes(w)));
+}
+function rendre(){
+  const parCat = {}; PROD.forEach(p => { const x = parCat[p.cat] ||= {n: 0, f: 0}; x.n++; if (fait(p.id)) x.f++; });
+  if (S.cat && !parCat[S.cat]) S.cat = "";
+  $("#cats").innerHTML = `<button class="chip" data-c="" aria-pressed="${!S.cat}">Tout <small>${PROD.length}</small></button>` +
+    Object.keys(parCat).sort(ordreCat).map(k => `<button class="chip${parCat[k].f === parCat[k].n ? " fini" : ""}" data-c="${esc(k)}" aria-pressed="${S.cat === k}">${esc(k)} <small>${parCat[k].f}/${parCat[k].n}</small></button>`).join("");
+  $("#rest").setAttribute("aria-pressed", S.rest);
+  majEtat();
+  const L = visibles();
+  if (!L.length) return $("#liste").innerHTML = `<p class="vide">${S.rest ? "Tout est compté ici 👍" : "Aucun produit ne correspond."}</p>`;
+  let h = "", c0 = null;
+  for (const p of L){ if (p.cat !== c0){ h += (c0 !== null ? "</div>" : "") + `<h2 class="sec">${esc(p.cat)}</h2><div class="list">`; c0 = p.cat; } h += ligne(p); }
+  $("#liste").innerHTML = h + "</div>";
+}
+function majLigne(id){
+  const p = PID()[id], el = document.querySelector(`.row[data-id="${id}"]`); if (!p || !el) return rendre();
+  el.classList.toggle("ok", fait(id)); el.querySelector(".mt").innerHTML = meta(p); majEtat();
+  const cat = PROD.filter(x => x.cat === p.cat), b = document.querySelector(`#cats [data-c="${CSS.escape(p.cat)}"]`);
+  if (b){ const n = cat.filter(x => fait(x.id)).length; b.querySelector("small").textContent = n + "/" + cat.length; b.classList.toggle("fini", n === cat.length); }
+}
+function poser(id, v){
+  if (!S.who) demanderQui();
+  const p = PID()[id], c = {...(cles()[id] || {}), ...v, who: S.who, t: Date.now()}; delete c.pu;   // nouveau comptage : prix du jour
+  if (p.par){ const col = c.col, ux = c.ux; c.q = col == null && ux == null ? null : (col || 0) * p.par + (ux || 0); }
+  cles()[id] = c; envoyer(id); majLigne(id);
+}
+const lu = v => { v = String(v).trim().replace(",", "."); return v === "" ? null : Math.max(0, Number(v) || 0); };
+$("#liste").addEventListener("change", e => { const d = e.target.dataset, id = Number(d.q || d.col || d.ux); if (!id) return;
+  if (d.q) poser(id, {q: lu(e.target.value)}); else if (d.col) poser(id, {col: lu(e.target.value)}); else poser(id, {ux: lu(e.target.value)}); });
+$("#liste").addEventListener("keydown", e => { if (e.key !== "Enter" || e.target.tagName !== "INPUT") return; e.preventDefault();
+  const I = [...document.querySelectorAll("#liste input")], i = I.indexOf(e.target); e.target.blur(); (I[i + 1] || e.target).focus(); });
+$("#cats").onclick = e => { const b = e.target.closest("[data-c]"); if (!b) return; S.cat = b.dataset.c; save(); rendre(); window.scrollTo({top: 0}); };
+$("#rest").onclick = () => { S.rest = !S.rest; save(); rendre(); };
+$("#q").oninput = rendre;
+
+function remplirMois(){
+  $("#mois").innerHTML = listeMois().map(m => `<option value="${m}">${nomMois(m)}${m === moisCourant() ? " (en cours)" : ""}</option>`).join("");
+  $("#mois").value = MOIS;
+}
+$("#mois").onchange = () => { MOIS = $("#mois").value; rendre(); lire(); toast("Inventaire de " + nomMois(MOIS).toLowerCase()); };
+
+function demanderQui(){
+  let d = $("#dlg-who"); if (!d){ d = document.createElement("dialog"); d.id = "dlg-who"; document.body.appendChild(d); }
+  if (d.open) return;
+  d.innerHTML = `<h2>Qui compte ?</h2><p>Votre prénom accompagne chaque comptage.</p><input type="text" id="who-in" value="${esc(S.who)}" placeholder="Prénom" autocomplete="given-name"><div class="bar"><button class="btn" id="who-ok">OK</button><button class="btn ghost" id="who-no">Annuler</button></div>`;
+  d.showModal(); $("#who-in").focus();
+  const ok = () => { const v = $("#who-in").value.trim(); if (!v) return; S.who = v; save(); majQui(); d.close(); };
+  d.onclick = e => { if (e.target.id === "who-no") d.close(); if (e.target.id === "who-ok") ok(); };
+  d.onkeydown = e => { if (e.key === "Enter") ok(); };
+}
+const majQui = () => $("#who").textContent = S.who ? S.who : "Qui compte ?";
+$("#who").onclick = demanderQui;
+
+/* ---------- validation ---------- */
+function dialogue(html){ let d = $("#dlg-hh"); if (!d){ d = document.createElement("dialog"); d.id = "dlg-hh"; document.body.appendChild(d); } d.innerHTML = html; d.onclick = e => { if (e.target.id === "hh-ok") d.close(); }; d.showModal(); }
+async function classeurConso(date, L){   // mêmes lignes qu'avant : classeur Google + annonce #prod-emballage
+  const HEAD = ["Date", "Secteur", "Produit / Référence", "Service", "Unités par colis", "Nombre de colis", "Unités hors colis", "Quantité totale", "Zone attribuée", "Compté par"];
+  const lignes = L.map(p => { const c = cles()[p.id]; return [date, p.z || "Autres", p.n, p.s, p.par || 1, c.col ?? 0, p.par ? (c.ux ?? 0) : c.q, c.q, p.z, S.who]; });
+  const corps = {token: CO.token, date, entetes: HEAD, lignes}, body = JSON.stringify(corps);
+  let res = null; try { res = await (await fetch(CO.url, {method: "POST", headers: {"Content-Type": "text/plain;charset=utf-8"}, body, redirect: "follow"})).json(); }
+  catch (e) { try { await fetch(CO.url, {method: "POST", headers: {"Content-Type": "text/plain;charset=utf-8"}, body, mode: "no-cors"}); } catch (e2) {} }
+  try { await fetch(SLACK_CO, {method: "POST", headers: {"Content-Type": "text/plain;charset=utf-8"}, body: JSON.stringify({...corps, manuel: true, sousMin: res?.sousMin || []}), keepalive: true}); } catch (e) {}
+  return res;
+}
+async function valider(){
+  const L = PROD.filter(p => fait(p.id));
+  if (!L.length) return toast("Rien de compté en " + nomMois(MOIS).toLowerCase());
+  if (!S.who) return demanderQui();
+  const date = MOIS === moisCourant() ? today() : finMois(MOIS);
+  const envoi = L.filter(p => p.hh), sans = L.filter(p => !p.hh);
+  if (!confirm(`Inventaire ${CFG.titre.toLowerCase()} de ${nomMois(MOIS).toLowerCase()} : ${L.length} produit(s) comptés.\n\nUn brouillon d'inventaire daté du ${dmy(date)} sera créé dans Hello Harel (rien n'y est validé).` + (sans.length ? `\n${sans.length} produit(s) sans fiche Hello Harel ne partiront pas.` : ""))) return;
+  await vider();
+  const b = $("#valider"), txt = b.textContent; b.disabled = true; b.textContent = "Envoi…";
+  let co = null; if (SEC === "co") co = await classeurConso(date, L);
+  const parPid = new Map(); for (const p of envoi) parPid.set(p.hh, {pid: p.hh, nom: (p.c ? p.c + " - " : "") + p.n, q: (parPid.get(p.hh)?.q || 0) + cles()[p.id].q / (p.hhColis ? p.uc : 1)});   // unité HH = colis : unités ÷ colisage
+  const produits = [...parPid.values()].map(x => ({pid: x.pid, nom: x.nom, parts: [{f: "", q: Math.round(x.q * 1000) / 1000}]}));
+  let r; try { r = produits.length ? await (await fetch(HHW.url, {method: "POST", headers: {"Content-Type": "text/plain"}, body: JSON.stringify({token: HHW.token, date, zone: CFG.hh, who: S.who, produits, precedent: S.inv[MOIS] || null})})).json() : {ok: false, erreur: "aucun produit avec une fiche Hello Harel"}; }
+  catch (e) { r = {ok: false, erreur: "pas de réseau"}; }
+  b.disabled = false; b.textContent = txt;
+  const coTxt = SEC === "co" ? `<p>Classeur des consommables : ${co?.ok ? "à jour (" + (co.recus ?? L.length) + " produits)" : "envoyé sans accusé de réception"}.</p>` : "";
+  if (!r.ok) return dialogue(`<h2>Hello Harel n'a pas reçu l'inventaire</h2><p>${esc(r.erreur || "erreur")}. Les comptages restent enregistrés.</p>${coTxt}<div class="bar"><button class="btn" id="hh-ok">Fermer</button></div>`);
+  S.inv[MOIS] = r.inventaire; save();
+  const P = Object.fromEntries(PROD.filter(p => p.hh).map(p => [p.hh, p]));
+  dialogue(`<h2>Brouillon créé dans Hello Harel</h2><p>Inventaire n° ${r.inventaire} : ${r.produits} produit(s). Il reste à le valider dans Hello Harel.</p>${coTxt}
+    ${(r.ignores || []).length || sans.length ? `<p><b>Non envoyés</b><br>${[...(r.ignores || []).map(x => esc((P[x.pid]?.n || x.pid) + " : " + x.motif)), ...sans.map(p => esc(p.n) + " : pas de fiche Hello Harel")].join("<br>")}</p>` : ""}
+    <div class="bar"><a class="btn" href="${esc(r.url)}" target="_blank" rel="noopener">Ouvrir dans Hello Harel</a><button class="btn ghost" id="hh-ok">Fermer</button></div>`);
+}
+$("#valider").onclick = valider;
+
+(async () => {
+  remplirMois(); majQui();
+  await charger(); rendre(); vider(); lire();
+  window.addEventListener("online", vider);
+  setInterval(() => { if (document.visibilityState === "visible"){ if (!S.pending || !Object.keys(S.pending).length) lire(); vider(); } }, 30000);
+})();
+</script>
+</body>
+</html>
