@@ -45,6 +45,7 @@ tr.grand td{font-weight:700;border-top:2px solid var(--ink)}
 em.m{color:var(--ink-2);font-style:normal;font-size:12px;display:block}
 .tag{display:inline-block;padding:0 6px;border-radius:999px;background:var(--line-2);font-size:11px;margin-right:4px}
 .note{font-size:12.5px;color:var(--ink-2);margin:6px 0}
+.seg{display:inline-flex;gap:0}.seg button{min-height:34px;padding:3px 12px;font-size:12px;text-transform:none;letter-spacing:0;border-radius:0;color:var(--ink)}.seg button:first-child{border-radius:999px 0 0 999px}.seg button:last-child{border-radius:0 999px 999px 0;margin-left:-2px}.seg button[aria-pressed=true]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
 .fus{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:10px 12px;margin:10px 0}
 .fus-h{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:baseline;margin-bottom:8px;font-size:13px}.fus-h span{color:var(--ink-2)}
 .fus-h button{min-height:32px;padding:2px 10px;font-size:12px;border-radius:999px}
@@ -64,10 +65,12 @@ em.m{color:var(--ink-2);font-style:normal;font-size:12px;display:block}
 <p class="note" id="regle"></p>
 <div class="kpi" id="kpi"></div>
 <div id="warn"></div>
-<h2><span>Catégories (cliquer pour sélectionner)</span><button id="tout">Tout afficher</button></h2>
+<h2><span>Zones (cliquer pour sélectionner)</span><button id="tout-z">Toutes les zones</button></h2>
+<div class="cats" id="zones"></div>
+<h2><span>Catégories (cliquer pour sélectionner)</span><button id="tout">Toutes les catégories</button></h2>
 <div class="cats" id="cats"></div>
-<h2><span>Répartition de la valeur</span></h2>
-<div class="card"><table><thead><tr><th>Catégorie</th><th class="n hide-s">Réf.</th><th class="n">Valeur</th><th class="n">% du stock</th><th class="n" id="h-var">Variation</th></tr></thead><tbody id="rep"></tbody></table></div>
+<h2><span>Répartition de la valeur</span><span class="seg" id="par"><button data-p="cat" aria-pressed="true">Par catégorie</button><button data-p="zone" aria-pressed="false">Par zone</button></span></h2>
+<div class="card"><table><thead><tr><th id="h-dim">Catégorie</th><th class="n hide-s">Réf.</th><th class="n">Valeur</th><th class="n">% du stock</th><th class="n" id="h-var">Variation</th></tr></thead><tbody id="rep"></tbody></table></div>
 <h2><span>Détail par produit</span></h2>
 <div class="bar"><input type="search" id="q" placeholder="Rechercher un produit, une zone…" style="flex:1 1 220px"><label>Tri<select id="t"><option value="v">Valeur décroissante</option><option value="d">Plus forte variation</option><option value="n">Nom</option></select></label></div>
 <div class="card"><table><thead><tr><th>Produit</th><th class="n">Quantité</th><th class="n hide-s">Prix unitaire</th><th class="n">Valeur</th><th class="n">Variation</th></tr></thead><tbody id="rows"></tbody></table></div>
@@ -134,6 +137,7 @@ for (const [id, c, n, cat] of (typeof PF !== "undefined" ? PF : [])){
 }
 
 /* ---------- données ---------- */
+let ZCO = {}, SELZ = new Set(), PAR = "cat";
 let PRIX = {}, PRIXCO = {}, PRIXCON = {}, PRIXPF = {}, MAJ = "", CAT = {}, DATES = {mp: [], co: [], pf: []}, CACHE = {}, SEL = new Set(), CUR = [], PREV = null;
 async function prix(){
   const r = await appel("lire", {date: "2000-01-01"});
@@ -142,7 +146,7 @@ async function prix(){
     else if (f.k === "conso"){ if (f.h) PRIXCO[f.h] = Number(x.total) || 0; if (f.n) PRIXCON[norm(f.n)] = Number(x.total) || 0; }
     else if (f.k === "pf") PRIXPF[f.pid] = Number(x.total) || 0;
     else PRIX[x.produit_id] = {p: Number(x.total) || 0, f: f.f || {}, d: f.d || ""}; }
-  try { const c = await coGet("action=getData"); (c.p || []).forEach(p => CAT[norm(p.n)] = p); } catch (e) {}
+  try { const c = await coGet("action=getData"); (c.p || []).forEach(p => CAT[norm(p.n)] = p); (c.z || []).forEach(z => ZCO[z.c] = z.c === "Autres" ? "À classer" : z.c + " · " + z.l.replace(/\s*—\s*/, ", ")); } catch (e) {}
 }
 async function datesN8N(){   // une lecture par jour donne à la fois les MP et les produits finis
   const jours = []; for (let d = MP_DEBUT; d <= today(); d = decal(d, 1)) jours.push(d);
@@ -181,7 +185,7 @@ async function lignesCO(d){
   if (!CACHE["co|" + d]) { const r = await coGet("action=inventaire&date=" + d); CACHE["co|" + d] = r.lignes || []; }
   const out = [];
   for (const x of CACHE["co|" + d]){ const q = Number(x.q) || 0; const c = CAT[norm(x.n)] || {}, p = (c.h != null && PRIXCO[String(c.h)] != null) ? PRIXCO[String(c.h)] : PRIXCON[norm(x.n)];
-    out.push({src: "co", key: "co|" + norm(x.n), nom: x.n, cat: catCO(x.n, c.f), zone: c.s || "Consommables", u: "u", q, p: p ?? null, val: q * (p || 0), date: d}); }
+    out.push({src: "co", key: "co|" + norm(x.n), nom: x.n, cat: catCO(x.n, c.f), zone: ZCO[x.zc || c.z1] || x.zc || c.z1 || "Zone inconnue", u: "u", q, p: p ?? null, val: q * (p || 0), date: d}); }
   return out;
 }
 /* Stock au jour X : pour chaque produit (et zone), son comptage le plus récent parmi les inventaires fusionnés. */
@@ -216,7 +220,8 @@ function majCmp(){
   $("#cmp").innerHTML = L.map(d => `<option value="${d}">${jourNom(d)}</option>`).join("") + `<option value="">Pas de comparaison</option>`;
   $("#cmp").value = L.includes(cur) ? cur : (L[0] || "");
 }
-const dansSel = l => !SEL.size || SEL.has(l.src + "|" + l.cat);
+const dansSel = l => (!SEL.size || SEL.has(l.src + "|" + l.cat)) && (!SELZ.size || SELZ.has(l.src + "|" + l.zone));
+const dim = l => l.src + "|" + (PAR === "zone" ? l.zone : l.cat);
 function rendre(){
   const sel = CUR.L.filter(dansSel), selP = PREV ? PREV.L.filter(dansSel) : [], C = $("#cmp").value;
   const total = sel.reduce((s, l) => s + l.val, 0), totP = selP.reduce((s, l) => s + l.val, 0), tout = CUR.L.reduce((s, l) => s + l.val, 0);
@@ -226,28 +231,34 @@ function rendre(){
     SRCS.filter(s => CUR.dates[s].size).map(s => `<b>${SRC[s]}</b> : ${[...CUR.dates[s]].sort().map(dmy).join(", ")}`).join(" · ") + (MAJ ? `. Prix relevés le ${dmy(MAJ)}.` : ".");
   fusionUI();
   const v = total - totP, pct = totP ? v / totP * 100 : null;
-  $("#kpi").innerHTML = `<div class="k all"><small>${SEL.size ? "Valeur de la sélection" : "Valeur du stock"}</small><b>${eur0(total)}</b><span>${SEL.size ? (tout ? Math.round(total / tout * 100) : 0) + " % du stock total (" + eur0(tout) + ")" : "au " + dmy(X)}</span></div>` +
+  $("#kpi").innerHTML = `<div class="k all"><small>${SEL.size || SELZ.size ? "Valeur de la sélection" : "Valeur du stock"}</small><b>${eur0(total)}</b><span>${SEL.size || SELZ.size ? (tout ? (total / tout * 100).toFixed(1).replace(".", ",") : 0) + " % du stock total (" + eur0(tout) + ")" : "au " + dmy(X)}</span></div>` +
     `<div class="k"><small>Variation${C ? " depuis le " + dmy(C) : ""}</small><b class="${v > 0 ? "pos" : v < 0 ? "neg" : ""}">${C ? sgn(v) : "—"}</b><span>${C ? (pct == null ? "pas de stock à comparer" : (pct > 0 ? "+" : "") + pct.toFixed(1).replace(".", ",") + " % · à prix constants") : "choisir une date de comparaison"}</span></div>` +
     `<div class="k"><small>Références en stock</small><b>${sel.length}</b><span>${sansPrix.length ? `<span class="warn">${sansPrix.length} sans prix (comptées 0 €)</span>` : "toutes valorisées"}</span></div>` +
     `<div class="k"><small>Concentration</small><b>${n80}</b><span>référence${n80 > 1 ? "s" : ""} = 80 % de la valeur</span></div>`;
   $("#warn").innerHTML = sansPrix.length ? `<p class="note warn">Sans prix : ${esc(sansPrix.slice(0, 12).map(l => l.nom).join(", "))}${sansPrix.length > 12 ? "…" : ""}</p>` : "";
-  // puces de catégories, par source
+  // puces de zones et de catégories, par source (une puce = valeur au jour choisi, filtres croisés)
   const agg = (L, f) => { const m = {}; L.forEach(l => { const k = f(l); (m[k] ||= {n: 0, v: 0}); m[k].n++; m[k].v += l.val; }); return m; };
-  const parCat = agg(CUR.L, l => l.src + "|" + l.cat), parCatP = PREV ? agg(PREV.L, l => l.src + "|" + l.cat) : {}, parSrc = agg(CUR.L, l => l.src), parSrcP = PREV ? agg(PREV.L, l => l.src) : {};
+  const blocs = (champ, SET, cont) => { const base = CUR.L.filter(l => champ === "cat" ? (!SELZ.size || SELZ.has(l.src + "|" + l.zone)) : (!SEL.size || SEL.has(l.src + "|" + l.cat)));
+    const m = agg(base, l => l.src + "|" + l[champ]), mS = agg(base, l => l.src);
+    $(cont).innerHTML = SRCS.map(s => { const K = Object.keys(m).filter(k => k.startsWith(s + "|")).sort((a, b) => champ === "zone" ? a.localeCompare(b, "fr", {numeric: true}) : m[b].v - m[a].v); if (!K.length) return "";
+      const tous = K.every(k => SET.has(k));
+      return `<div class="src"><div class="src-h"><button data-s="${s}" data-c="${champ}" aria-pressed="${tous}">${SRC[s]}</button><em>${eur0(mS[s]?.v || 0)}</em></div><div class="chips">` +
+        K.map(k => `<button class="chip" data-k="${esc(k)}" data-c="${champ}" aria-pressed="${SET.has(k)}">${esc(k.split("|")[1])} <small>${eur0(m[k].v)}</small></button>`).join("") + `</div></div>`; }).join("") || `<p class="note">Aucun comptage pour cette date.</p>`; };
+  blocs("zone", SELZ, "#zones"); blocs("cat", SEL, "#cats");
+  const parCat = agg(CUR.L.filter(dansSel), dim), parCatP = PREV ? agg(PREV.L.filter(dansSel), dim) : {};
   const cats = s => Object.keys({...parCat, ...parCatP}).filter(k => k.startsWith(s + "|")).sort((a, b) => (parCat[b]?.v || 0) - (parCat[a]?.v || 0));
-  $("#cats").innerHTML = SRCS.filter(s => cats(s).length).map(s => { const K = cats(s), tous = K.every(k => SEL.has(k));
-    return `<div class="src"><div class="src-h"><button data-s="${s}" aria-pressed="${tous}">${SRC[s]}</button><em>${eur0(parSrc[s]?.v || 0)}</em></div><div class="chips">` +
-      K.map(k => `<button class="chip" data-k="${esc(k)}" aria-pressed="${SEL.has(k)}">${esc(k.split("|")[1])} <small>${eur0(parCat[k]?.v || 0)}</small></button>`).join("") + `</div></div>`; }).join("") || `<p class="note">Aucun comptage pour cette date.</p>`;
   // répartition : une ligne par source (sous-total) puis ses catégories
   const varCell = (a, b) => C ? `<span class="${a - b > 0.5 ? "pos" : a - b < -0.5 ? "neg" : ""}">${sgn(a - b)}</span>` : "—";
   $("#h-var").textContent = C ? "Variation / " + dmy(C).slice(0, 5) : "Variation";
   let h = "";
-  for (const s of SRCS){ const K = cats(s).filter(k => !SEL.size || SEL.has(k)); if (!K.length) continue;
+  $("#h-dim").textContent = PAR === "zone" ? "Zone" : "Catégorie";
+  const actif = k => (PAR === "zone" ? SELZ : SEL).has(k);
+  for (const s of SRCS){ const K = cats(s); if (!K.length) continue;
     const vS = K.reduce((a, k) => a + (parCat[k]?.v || 0), 0), vP = K.reduce((a, k) => a + (parCatP[k]?.v || 0), 0), nS = K.reduce((a, k) => a + (parCat[k]?.n || 0), 0);
     h += `<tr class="tot"><td>${SRC[s]}</td><td class="n hide-s">${nS}</td><td class="n">${eur0(vS)}</td><td class="n">${total ? (vS / total * 100).toFixed(1).replace(".", ",") : 0} %</td><td class="n">${varCell(vS, vP)}</td></tr>`;
     h += K.map(k => { const c = parCat[k] || {n: 0, v: 0}, p = total ? c.v / total * 100 : 0;
-      return `<tr class="cat ${SEL.has(k) ? "on" : ""}" data-k="${esc(k)}"><td>${esc(k.split("|")[1])}<div class="barre"><i style="width:${Math.min(100, p * 2)}%"></i></div></td><td class="n hide-s">${c.n}</td><td class="n">${eur0(c.v)}</td><td class="n">${p.toFixed(1).replace(".", ",")} %</td><td class="n">${varCell(c.v, parCatP[k]?.v || 0)}</td></tr>`; }).join(""); }
-  $("#rep").innerHTML = h ? h + `<tr class="grand"><td>Total${SEL.size ? " sélection" : ""}</td><td class="n hide-s">${sel.length}</td><td class="n">${eur0(total)}</td><td class="n">100 %</td><td class="n">${varCell(total, totP)}</td></tr>` : `<tr><td colspan="5">Aucun comptage.</td></tr>`;
+      return `<tr class="cat ${actif(k) ? "on" : ""}" data-k="${esc(k)}"><td>${esc(k.split("|")[1])}<div class="barre"><i style="width:${Math.min(100, p * 2)}%"></i></div></td><td class="n hide-s">${c.n}</td><td class="n">${eur0(c.v)}</td><td class="n">${p.toFixed(1).replace(".", ",")} %</td><td class="n">${varCell(c.v, parCatP[k]?.v || 0)}</td></tr>`; }).join(""); }
+  $("#rep").innerHTML = h ? h + `<tr class="grand"><td>Total${SEL.size || SELZ.size ? " sélection" : ""}</td><td class="n hide-s">${sel.length}</td><td class="n">${eur0(total)}</td><td class="n">100 %</td><td class="n">${varCell(total, totP)}</td></tr>` : `<tr><td colspan="5">Aucun comptage.</td></tr>`;
   // détail
   const prevV = new Map(selP.map(l => [l.key, l])), q = norm($("#q").value), t = $("#t").value;
   const D = sel.filter(l => !q || norm(l.nom + " " + l.cat + " " + l.zone).includes(q)).map(l => ({...l, d: l.val - (prevV.get(l.key)?.val || 0)}));
@@ -269,7 +280,7 @@ async function charger(){
   $("#rows").innerHTML = $("#rep").innerHTML = `<tr><td colspan="5">Chargement…</td></tr>`;
   try { [CUR, PREV] = await Promise.all([position(X), C ? position(C) : null]); }
   catch (e) { $("#rows").innerHTML = $("#rep").innerHTML = `<tr><td colspan="5" class="warn">Hors ligne : impossible de lire un inventaire.</td></tr>`; return; }
-  const ok = new Set(CUR.L.map(l => l.src + "|" + l.cat)); SEL = new Set([...SEL].filter(k => ok.has(k)));
+  const ok = new Set(CUR.L.map(l => l.src + "|" + l.cat)), okZ = new Set(CUR.L.map(l => l.src + "|" + l.zone)); SEL = new Set([...SEL].filter(k => ok.has(k))); SELZ = new Set([...SELZ].filter(k => okZ.has(k)));
   rendre();
 }
 $("#date").onchange = () => { majCmp(); charger(); };
@@ -279,12 +290,14 @@ $("#fus").onclick = e => { const b = e.target.closest("[data-d]"); if (!b) retur
 $("#fus-auto").onclick = () => { delete MANU[$("#date").value]; charger(); };
 $("#q").oninput = rendre; $("#t").onchange = rendre;
 $("#tout").onclick = () => { SEL.clear(); rendre(); };
-const basculer = k => { SEL.has(k) ? SEL.delete(k) : SEL.add(k); rendre(); };
-$("#cats").onclick = e => { const b = e.target.closest("button"); if (!b) return;
-  if (b.dataset.k) return basculer(b.dataset.k);
-  const s = b.dataset.s, K = [...new Set([...CUR.L, ...(PREV?.L || [])].filter(l => l.src === s).map(l => s + "|" + l.cat))], tous = K.every(k => SEL.has(k));
-  K.forEach(k => tous ? SEL.delete(k) : SEL.add(k)); rendre(); };
-$("#rep").onclick = e => { const r = e.target.closest("tr.cat"); if (r) basculer(r.dataset.k); };
+$("#tout-z").onclick = () => { SELZ.clear(); rendre(); };
+const basculer = (k, SET) => { SET.has(k) ? SET.delete(k) : SET.add(k); rendre(); };
+$("#zones").onclick = $("#cats").onclick = e => { const b = e.target.closest("button"); if (!b) return; const champ = b.dataset.c, SET = champ === "zone" ? SELZ : SEL;
+  if (b.dataset.k) return basculer(b.dataset.k, SET);
+  const s = b.dataset.s, K = [...new Set(CUR.L.filter(l => l.src === s).map(l => s + "|" + l[champ]))], tous = K.every(k => SET.has(k));
+  K.forEach(k => tous ? SET.delete(k) : SET.add(k)); rendre(); };
+$("#rep").onclick = e => { const r = e.target.closest("tr.cat"); if (r) basculer(r.dataset.k, PAR === "zone" ? SELZ : SEL); };
+$("#par").onclick = e => { const b = e.target.closest("[data-p]"); if (!b) return; PAR = b.dataset.p; document.querySelectorAll("#par button").forEach(x => x.setAttribute("aria-pressed", x === b)); rendre(); };
 $("#csv").onclick = () => { const X = $("#date").value, C = $("#cmp").value, prevV = new Map((PREV?.L || []).map(l => [l.key, l]));
   const out = [["Source", "Catégorie", "Zone", "Produit", "Unité", "Quantité", "Prix unitaire", "Valeur", "Compté le", ...(C ? ["Valeur au " + dmy(C), "Variation"] : [])]];
   CUR.L.filter(dansSel).sort((a, b) => b.val - a.val).forEach(l => { const p = prevV.get(l.key)?.val || 0;
