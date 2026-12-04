@@ -17,7 +17,7 @@ h2 button{border:0;background:none;color:var(--accent);font:inherit;font-size:11
 .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:10px 0}
 label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--ink-2);text-transform:uppercase;letter-spacing:.06em}
 select,input,button{font:inherit;padding:8px 10px;border:2px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);min-height:44px}
-select#date{font-size:17px;font-weight:600;min-width:min(330px,100%)}
+select#date{font-size:17px;font-weight:600;min-width:min(330px,100%);max-width:100%}.bar>label{max-width:100%}
 button{cursor:pointer;font-weight:600}button.go{background:var(--ink);color:var(--paper);border-color:var(--ink)}
 .kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:14px 0}
 .k{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:12px 14px}
@@ -45,6 +45,10 @@ tr.grand td{font-weight:700;border-top:2px solid var(--ink)}
 em.m{color:var(--ink-2);font-style:normal;font-size:12px;display:block}
 .tag{display:inline-block;padding:0 6px;border-radius:999px;background:var(--line-2);font-size:11px;margin-right:4px}
 .note{font-size:12.5px;color:var(--ink-2);margin:6px 0}
+.fus{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:10px 12px;margin:10px 0}
+.fus-h{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:baseline;margin-bottom:8px;font-size:13px}.fus-h span{color:var(--ink-2)}
+.fus-h button{min-height:32px;padding:2px 10px;font-size:12px;border-radius:999px}
+.chip.date{flex-direction:column;align-items:flex-start;gap:0;border-radius:12px;padding:5px 11px;cursor:pointer}.chip.date small{font-size:10.5px}
 @media (max-width:560px){body{padding:10px 12px 40px}th,td{padding:6px 4px;font-size:13px}.kpi{grid-template-columns:1fr 1fr;gap:8px}.k{padding:10px}.k b{font-size:19px}.hide-s{display:none}}
 </style>
 </head>
@@ -56,6 +60,7 @@ em.m{color:var(--ink-2);font-style:normal;font-size:12px;display:block}
   <label>Comparer avec<select id="cmp"></select></label>
   <button class="go" id="csv">Export CSV</button>
 </div>
+<div class="fus"><div class="fus-h"><b>Inventaires fusionnés</b><span id="fus-mode"></span><button id="fus-auto" hidden>Revenir à la fusion automatique</button></div><div class="chips" id="fus"></div></div>
 <p class="note" id="regle"></p>
 <div class="kpi" id="kpi"></div>
 <div id="warn"></div>
@@ -71,7 +76,9 @@ em.m{color:var(--ink-2);font-style:normal;font-size:12px;display:block}
 const SYNC = {url: "https://n8n.srv994189.hstgr.cloud/webhook/inventaire-mp", token: "6479e2122ab6"};
 const CO = {url: "https://script.google.com/macros/s/AKfycbzIhPZnwo3rPl2dNxVK0VTRii2EiRQEtt68mEFoLvzm3RilfeI3WRfo79ZNUx-vvQhG/exec", token: "553171"};
 const CO_DATES = ["2026-07-31","2026-08-10","2026-08-11","2026-08-12","2026-08-13","2026-08-14","2026-08-19","2026-08-28","2026-08-31","2026-09-01","2026-09-17","2026-10-22","2026-11-19","2026-11-25","2026-12-02"];   // dates déjà saisies dans le classeur ; les suivantes sont cherchées automatiquement
-const MP_DEBUT = "2026-11-15", FENETRE = 31;   // un produit non recompté le jour choisi reprend son dernier comptage des 31 jours précédents
+const MP_DEBUT = "2026-11-15";
+const CUMUL = "2026-11-24";   // à partir de cette date, chaque inventaire complète les précédents (on les calque les uns sur les autres)
+const SUITE = 3;              // avant cette date : on fusionne les jours qui se suivent (écart de 3 jours au plus)
 const ZMP = {CFP: "Chambre froide pâtisserie", SB: "Stock boulangerie", SP: "Stock pâtisserie", CFN: "Chambre froide négative pâtisserie", U16: "Usine 16", PF: "Produits finis"};
 const SRC = {mp: "Matières premières", co: "Consommables", pf: "Produits finis"}, SRCS = ["mp", "co", "pf"];
 const $ = s => document.querySelector(s), esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -177,10 +184,20 @@ async function lignesCO(d){
     out.push({src: "co", key: "co|" + norm(x.n), nom: x.n, cat: catCO(x.n, c.f), zone: c.s || "Consommables", u: "u", q, p: p ?? null, val: q * (p || 0), date: d}); }
   return out;
 }
-/* Stock au jour X : pour chaque produit (et zone), son comptage du jour X, sinon le dernier des 31 jours précédents. */
+/* Stock au jour X : pour chaque produit (et zone), son comptage le plus récent parmi les inventaires fusionnés. */
+/* Inventaires fusionnés pour le jour X : depuis le 24/11, tous ceux du 24/11 à X ; avant, X et les jours qui le précèdent de près. Modifiable à la main (MANU). */
+const MANU = {};
+const tousJours = () => [...new Set(SRCS.flatMap(s => DATES[s]))].sort();
+function fusionAuto(X){
+  if (X >= CUMUL) return tousJours().filter(d => d >= CUMUL && d <= X);
+  const J = tousJours().filter(d => d <= X).reverse(), out = [X];
+  for (let i = 1; i < J.length; i++){ if (J[i] < decal(out[out.length - 1], -SUITE)) break; out.push(J[i]); }
+  return out.reverse();
+}
+const fusion = X => MANU[X] ? [...MANU[X]].sort() : fusionAuto(X);
 async function position(X){
-  const de = decal(X, -FENETRE), par = new Map(), dates = {mp: new Set(), co: new Set(), pf: new Set()};
-  const lots = SRCS.flatMap(s => DATES[s].filter(d => d >= de && d <= X).map(d => [s, d])).sort((a, b) => a[1].localeCompare(b[1]));
+  const jours = new Set(fusion(X)), par = new Map(), dates = {mp: new Set(), co: new Set(), pf: new Set()};
+  const lots = SRCS.flatMap(s => DATES[s].filter(d => jours.has(d)).map(d => [s, d])).sort((a, b) => a[1].localeCompare(b[1]));
   const res = await Promise.all(lots.map(([s, d]) => (s === "mp" ? lignesMP(d) : s === "co" ? lignesCO(d) : lignesPF(d))));
   for (const L of res) for (const l of L) par.set(l.key, l);   // dates croissantes : le plus récent l'emporte
   const out = [...par.values()].filter(l => l.q > 0); out.forEach(l => dates[l.src].add(l.date));
@@ -191,7 +208,7 @@ async function position(X){
 function choixDates(){
   const tout = {}; SRCS.forEach(s => DATES[s].forEach(d => (tout[d] ||= []).push(s)));
   const L = Object.keys(tout).sort().reverse();
-  $("#date").innerHTML = L.map(d => `<option value="${d}">${jourNom(d)} — ${tout[d].map(s => SRC[s].replace("Matières premières", "MP")).join(", ")}</option>`).join("") || `<option value="">Aucun inventaire trouvé</option>`;
+  $("#date").innerHTML = L.map(d => { const F = fusionAuto(d); return `<option value="${d}">${jourNom(d)}${F.length > 1 ? " — " + F.length + " inventaires fusionnés" : " — " + tout[d].map(s => SRC[s].replace("Matières premières", "MP")).join(", ")}</option>`; }).join("") || `<option value="">Aucun inventaire trouvé</option>`;
   majCmp();
 }
 function majCmp(){
@@ -205,8 +222,9 @@ function rendre(){
   const total = sel.reduce((s, l) => s + l.val, 0), totP = selP.reduce((s, l) => s + l.val, 0), tout = CUR.L.reduce((s, l) => s + l.val, 0);
   const sansPrix = sel.filter(l => l.p == null), tri = sel.slice().sort((a, b) => b.val - a.val); let cum = 0, n80 = 0; for (const l of tri){ if (cum >= total * 0.8) break; cum += l.val; n80++; }
   const X = $("#date").value;
-  $("#regle").innerHTML = `Stock au ${dmy(X)} : comptages de ce jour ; un produit non recompté ce jour-là reprend son dernier comptage des ${FENETRE} jours précédents. ` +
+  $("#regle").innerHTML = `Pour chaque produit, c'est son comptage le plus récent parmi les inventaires fusionnés qui compte. ` +
     SRCS.filter(s => CUR.dates[s].size).map(s => `<b>${SRC[s]}</b> : ${[...CUR.dates[s]].sort().map(dmy).join(", ")}`).join(" · ") + (MAJ ? `. Prix relevés le ${dmy(MAJ)}.` : ".");
+  fusionUI();
   const v = total - totP, pct = totP ? v / totP * 100 : null;
   $("#kpi").innerHTML = `<div class="k all"><small>${SEL.size ? "Valeur de la sélection" : "Valeur du stock"}</small><b>${eur0(total)}</b><span>${SEL.size ? (tout ? Math.round(total / tout * 100) : 0) + " % du stock total (" + eur0(tout) + ")" : "au " + dmy(X)}</span></div>` +
     `<div class="k"><small>Variation${C ? " depuis le " + dmy(C) : ""}</small><b class="${v > 0 ? "pos" : v < 0 ? "neg" : ""}">${C ? sgn(v) : "—"}</b><span>${C ? (pct == null ? "pas de stock à comparer" : (pct > 0 ? "+" : "") + pct.toFixed(1).replace(".", ",") + " % · à prix constants") : "choisir une date de comparaison"}</span></div>` +
@@ -239,6 +257,13 @@ function rendre(){
     <td class="n">${fmt(l.q)} ${esc(l.u)}</td><td class="n hide-s">${l.p == null ? '<span class="warn">—</span>' : eur(l.p)}</td><td class="n"><b>${eur(l.val)}</b></td><td class="n">${C ? `<span class="${l.d > 0.005 ? "pos" : l.d < -0.005 ? "neg" : ""}">${sgn(l.d, eur)}</span>` : "—"}</td></tr>`).join("") +
     (D.length > 400 ? `<tr><td colspan="5" class="note">… ${D.length - 400} autres lignes dans l'export CSV</td></tr>` : "") : `<tr><td colspan="5">Aucun produit.</td></tr>`;
 }
+function fusionUI(){
+  const X = $("#date").value, F = new Set(fusion(X)), auto = !MANU[X];
+  const J = tousJours().filter(d => d <= X && d >= decal(X, -45)).reverse();
+  $("#fus-mode").textContent = auto ? (X >= CUMUL ? "automatique : depuis le 24/11, chaque inventaire complète les précédents" : "automatique : jours qui se suivent") : "choix manuel";
+  $("#fus-auto").hidden = auto;
+  $("#fus").innerHTML = J.map(d => `<button class="chip date" data-d="${d}" aria-pressed="${F.has(d)}">${jourNom(d)}<small>${SRCS.filter(s => DATES[s].includes(d)).map(s => s === "mp" ? "MP" : s === "co" ? "Conso" : "PF").join(" · ")}</small></button>`).join("");
+}
 async function charger(){
   const X = $("#date").value, C = $("#cmp").value; if (!X) return;
   $("#rows").innerHTML = $("#rep").innerHTML = `<tr><td colspan="5">Chargement…</td></tr>`;
@@ -249,6 +274,9 @@ async function charger(){
 }
 $("#date").onchange = () => { majCmp(); charger(); };
 $("#cmp").onchange = charger;
+$("#fus").onclick = e => { const b = e.target.closest("[data-d]"); if (!b) return; const X = $("#date").value, F = new Set(fusion(X)), d = b.dataset.d;
+  if (F.has(d)){ if (F.size === 1) return; F.delete(d); } else F.add(d); MANU[X] = F; charger(); };
+$("#fus-auto").onclick = () => { delete MANU[$("#date").value]; charger(); };
 $("#q").oninput = rendre; $("#t").onchange = rendre;
 $("#tout").onclick = () => { SEL.clear(); rendre(); };
 const basculer = k => { SEL.has(k) ? SEL.delete(k) : SEL.add(k); rendre(); };
