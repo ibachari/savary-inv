@@ -85,7 +85,7 @@ async function prix(){
 }
 function prixDe(src, x, f){
   if (src === "mp") return PRIX[x.produit_id] ?? null;
-  if (src === "pf") return PRIXPF[x.produit_id] ?? null;
+  if (src === "pf"){ const pr = PRIXPF[f.hh || x.produit_id]; return pr == null ? null : pr * (f.f || 1); }   // lignes du fichier congélateur : prix de la fiche HH × pièces par unité comptée
   return PRIXCO[String(x.code)] ?? PRIXCON[norm(x.produit)] ?? null;
 }
 async function lireMois(m){
@@ -94,7 +94,7 @@ async function lireMois(m){
     const [d, z] = x.cle.split("|"), src = ZONES[z]; if (d !== m + "-01" || !src) continue;
     let f = {}; try { f = JSON.parse(x.formats || "{}"); } catch (e) {} if (f._vide) continue;
     const q = Number(x.total) || 0, p = f.pu ?? prixDe(src, x, f);   // pu : prix moyen repris de l'ancien bilan (fournisseurs à prix différents)
-    L.push({src, id: x.produit_id, nom: x.produit, cat: f.cat || "Autres", u: x.unite === "col" ? "colis" : x.unite, q, p, val: q * (p || 0), qui: x.compte_par, maj: x.maj});
+    L.push({src, id: x.produit_id, nom: x.produit, cat: f.cat || "Autres", u: x.unite === "col" ? "colis" : x.unite === "cart" ? "cartons" : x.unite === "cage" ? "cagettes" : x.unite === "poch" ? "poches" : x.unite === "pièc" ? "pièces" : x.unite, q, p, val: q * (p || 0), qui: x.compte_par, maj: x.maj});
   }
   return L;
 }
