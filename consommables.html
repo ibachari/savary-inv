@@ -1271,6 +1271,7 @@ async function push(silent){
       sync.msg = data.recus + " lignes dans Inventaires";
       if (!silent) toast("Classeur à jour : " + data.recus + " produits dans l'onglet Inventaires");
       if (!silent) blApresValidation(r.length);
+      if (!silent) validerHH();
       if (!silent && data.inconnus && data.inconnus.length) toast(data.inconnus.length + " produit(s) absents de la feuille Produits : " + data.inconnus.slice(0,2).join(", "));
     } else {
       sync.status = "blind";
@@ -1590,6 +1591,41 @@ $("#bl-cp").addEventListener("click", () => {
 });
 const blZonesSelect = () => { $("#bl-fz").innerHTML = `<option value="">Toutes les zones</option>` + ZONES.map(z => `<option value="${blEsc(z.c)}">${blEsc(z.c)} · ${blEsc(z.l)}</option>`).join(""); };
 
+
+/* ---------- validation dans Hello Harel (même relais que l'inventaire MP) ----------
+   « Valider » : comptage enregistré au classeur, puis envoyé en BROUILLON d'inventaire HH
+   (zone CONSO). Quantités en pièces ; produits sans code HH ou dont l'unité HH est encore
+   un colis : non envoyés, listés. Un brouillon précédent du même jour est annulé et remplacé. */
+const HHW = {url: "https://inventaire-mp-hh.paul-5af.workers.dev", token: "bf30b62e7435b2f81745364f"};
+const CODEPID = {"10460":462,"11914":257,"14477":269,"15303":1328,"15579":259,"28947":905,"29070":1198,"38808":225,"41212":627,"41213":667,"43390":1200,"105213":919,"115520":505,"116457":485,"118584":226,"121902":452,"123009":706,"123864":673,"124030":535,"124048":681,"124138":503,"129191":677,"132664":676,"132805":672,"132960":724,"132973":685,"133043":675,"133295":680,"172315":229,"176146":266,"182915":445,"227692":234,"227911":235,"228087":236,"229451":237,"230458":238,"230494":239,"232127":674,"232822":679,"233558":472,"235385":233,"240690":258,"246154":838,"246535":231,"249043":228,"249083":232,"252171":934,"252172":935,"255012":456,"255506":443,"255538":466,"255868":467,"256035":437,"256036":465,"260345":965,"266140":458,"289091":501,"289092":444,"390060":961,"403972":826,"403975":449,"410343":441,"512560":1259,"606495":1237,"606507":853,"612001":201,"612052":200,"614712":477,"627233":254,"627235":255,"627906":936,"628733":202,"631852":250,"631853":251,"631854":249,"635497":1208,"636821":253,"640076":248,"641339":203,"642273":1206,"645393":1207,"706568":917,"706578":438,"706588":439,"706589":1211,"706598":440,"802005":969,"888780":821,"893200":461,"926979":1210,"928971":451,"935049":463,"936029":686,"939241":964,"939411":968,"949512":1285,"949513":1284,"949514":1283,"979605":974,"981540":966,"987320":1107,"987330":1327,"999065":1265,"2317161":703,"0775":1306,"COCA16":954,"FABCA0320IMP":1221,"FEMNT20T":941,"0538":895,"0536":893,"FABCA0356":1222,"GALLIAA12":1104,"indivboitetri":435,"0743":1254,"SCBPC-U":207,"0776":1307,"PAPEASY06":1048,"GALLIAA10":626,"BP18X8":241,"D89H37":211,"0537":894,"0539":896,"BBRTNCK3":222,"D233H35":209,"D170H":208,"BO145NCK6":220,"BO110NCK6":221,"0500":797,"0499":796,"0440":694,"0691":1123,"0687":1119,"grandeboite":1120,"21568 - BX0011H0450FI":205,"21566 - BX0011H0250FI":204,"0295":405,"BP23X8":242,"SD1812":427,"ROOR1F18":849,"ROOR1F22":1101,"ROOR1F26":852,"0418":624,"0417":623,"013984":829,"010441":536,"0791":1325,"010378":447,"015500":1266,"011490":448,"014111":453,"022250":929,"015173":1270,"D58H38":210,"\"BMRQNCK6 B0002291\"":212,"PTR500001000PK5 B0002193":217,"0735":1239,"PTR500010000PK5":218,"PTR500100000PK5 B0002193":219,"0454":748,"010481":476,"051058":827,"BO1900-C + CO1900-C B4":199,"0215":214,"PTR350001000SK5 STND":216,"CPBRTS":223,"0225":224,"ROORNOIR18":243,"ROORNOIR22":244,"ROORNOIR26":245,"PART_CAKE_C":246,"PAP/TIGER":247,"0296":406,"lotsachets":433,"moyenneboite":434,"petiteboite":436,"009036":469,"012970":470,"012546":471,"022274":473,"0353":531,"0355":533,"GALIAA13":622,"35861 PP":628,"FABCAD20":666,"SACHTRAF":802,"0544":902,"024180":930,"PTR50001000SK5":947,"023750":962,"014061":963,"E8772":1080,"E8773":1081,"REJ-0102-020(sku:10410040200)":1197,"PC800600-00":1225,"PHC-8301-050(sku:10215070500)":1250,"0742":1253,"023680":1258,"0750":1263,"0751":1264,"Cartons pliable":1322,"FEMN15B":1323,"ADPABDG50100":1324,"FEMN17N":1326,"0795":1332,"0799":1336,"SMPR19":1339,"0805":1343,"0806":1344,"0807":1345,"0821":1360,"0822":1361,"024425":1330,"010106":1353,"010325":1354,"SCBALLAB-U":746};   // code HH → id produit HH (relevé le 04/12/2026)
+function payloadHH(){
+  const par = new Map(), exclus = [];
+  for (const p of PRODUCTS){ if (!isCounted(p.k)) continue;
+    const hh = p.h ? HHMAP[p.h] : null, pid = p.h ? CODEPID[p.h] : null;
+    if (!hh || !pid){ exclus.push(p.n + " (sans code HH)"); continue; }
+    if (hh[3]){ exclus.push(p.n + " (unité HH = colis)"); continue; }
+    const x = par.get(pid) || par.set(pid, {pid, nom: p.h + " - " + hh[0], q: 0}).get(pid); x.q += totalUnits(p); }
+  return {produits: [...par.values()].map(x => ({pid: x.pid, nom: x.nom, parts: [{f: "", q: Math.round(x.q * 1000) / 1000}]})), exclus};
+}
+async function validerHH(){
+  const {produits, exclus} = payloadHH();
+  if (!produits.length) return;
+  if (!confirm(`Envoyer ${produits.length} produit(s) comptés dans Hello Harel, en brouillon d'inventaire (rien n'est validé dans HH) ?` + (exclus.length ? `\n\nNon envoyés (${exclus.length}) :\n- ${exclus.slice(0, 8).join("\n- ")}${exclus.length > 8 ? "\n- …" : ""}` : ""))) return;
+  const b = $("#push"), txt = b.textContent; b.disabled = true; b.textContent = "Envoi à Hello Harel…";
+  const cle = "hhinv:" + dateEl.value; let prec = null; try { prec = Number(localStorage.getItem(cle)) || null; } catch (e) {}
+  let r; try { r = await (await fetch(HHW.url, {method: "POST", headers: {"Content-Type": "text/plain"}, body: JSON.stringify({token: HHW.token, date: dateEl.value, zone: "CONSO", who: operateur, produits, precedent: prec})})).json(); }
+  catch (e) { r = {ok: false, erreur: "pas de réseau"}; }
+  b.disabled = false; b.textContent = txt;
+  let d = document.getElementById("dhh"); if (!d){ d = document.createElement("dialog"); d.id = "dhh"; document.body.appendChild(d); }
+  d.onclick = e => { if (e.target.id === "hh-ok") d.close(); };
+  if (!r.ok){ d.innerHTML = `<div class="dlg"><h2>Envoi à Hello Harel refusé</h2><p>${blEsc(r.erreur || "erreur")}. Le comptage est bien enregistré dans le classeur ; rien n'a été écrit dans Hello Harel. Réessayez avec « Valider ».</p><div class="actions"><button class="go" id="hh-ok">Fermer</button></div></div>`; d.showModal(); return; }
+  try { localStorage.setItem(cle, r.inventaire); } catch (e) {}
+  const ign = [...(r.ignores || []).map(x => (produits.find(p => p.pid === x.pid)?.nom || x.pid) + " : " + x.motif), ...exclus];
+  d.innerHTML = `<div class="dlg"><h2>Brouillon créé dans Hello Harel</h2><p>Inventaire n° ${r.inventaire} : ${r.produits} produit(s), ${r.lignesModifiees} ligne(s) modifiée(s). Il reste à le valider dans Hello Harel.</p>
+    ${ign.length ? `<p><b>Non envoyés (${ign.length})</b><br>${ign.map(blEsc).join("<br>")}</p>` : ""}
+    <div class="actions"><a class="go" style="display:inline-flex;align-items:center;min-height:42px;padding:0 15px;border-radius:var(--r);background:var(--accent);color:#fff;text-decoration:none" href="${blEsc(r.url)}" target="_blank" rel="noopener">Ouvrir dans Hello Harel</a><button id="hh-ok">Fermer</button></div></div>`;
+  d.showModal();
+}
 $("#push").addEventListener("click", () => push(false));
 
 /* Lecture par injection de balise script : passe partout, même quand le

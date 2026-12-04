@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Produits finis — Inventaire Savary</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="icon" type="image/png" sizes="32x32" href="brand/favicon-32.png">
+<style>
+:root{--ink:#12211d;--ink-2:#3d4a45;--paper:#e6e8e1;--card:#fff;--line:#ccd1c6;--line-2:#dfe3da;--accent:#0f6b57;--accent-soft:#d9ece6;--warn:#a6561b;--alert:#b3261e;--r:10px}
+*{box-sizing:border-box}html,body{margin:0;background:var(--paper);color:var(--ink)}
+body{font:15px/1.4 "IBM Plex Sans",system-ui,-apple-system,sans-serif;padding-bottom:40px}
+button,input{font:inherit;color:inherit}
+.head{position:sticky;top:0;z-index:30;background:var(--paper);border-bottom:2px solid var(--ink)}
+.head-in{max-width:980px;margin:0 auto;padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.mark{display:flex;align-items:center;gap:8px;margin-right:auto}.mark img{height:22px}.mark span{font-family:"Barlow Condensed",sans-serif;font-size:22px;font-weight:700;text-transform:uppercase;letter-spacing:.02em}
+.head input[type=date]{min-height:40px;border:2px solid var(--line);border-radius:var(--r);padding:4px 8px;background:var(--card)}
+.who,.valtop{min-height:40px;padding:0 12px;border-radius:var(--r);border:2px solid var(--line);background:var(--card);cursor:pointer;font-weight:600}
+.valtop{background:var(--accent);border-color:var(--accent);color:#fff}.valtop:disabled{opacity:.6}
+.sync{max-width:980px;margin:0 auto;padding:0 16px 6px;font-size:12px;color:var(--ink-2);display:flex;gap:6px;align-items:center}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--line)}.dot.ok{background:var(--accent)}.dot.wait{background:#d9a400}.dot.err{background:var(--alert)}
+.prog{height:5px;background:var(--line-2)}.prog i{display:block;height:100%;background:var(--accent);transition:width .2s}
+.wrap{max-width:980px;margin:0 auto;padding:12px 16px}
+.search{width:100%;min-height:44px;border:2px solid var(--line);border-radius:var(--r);padding:8px 12px;background:var(--card)}
+.flt{margin:10px 0 4px}.flt .t{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-2);font-weight:600;margin-bottom:5px;display:flex;justify-content:space-between;gap:8px}
+.flt .t button{border:0;background:none;color:var(--accent);font-size:11px;letter-spacing:.06em;text-transform:uppercase;cursor:pointer;padding:0;font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:4px 12px;border:2px solid var(--line);border-radius:999px;background:var(--card);cursor:pointer;font-size:14px}
+.chip small{font-family:"IBM Plex Mono",monospace;font-size:11px;color:var(--ink-2)}
+.chip[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--paper)}.chip[aria-pressed=true] small{color:var(--paper);opacity:.8}
+.tgl{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.stat{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:13px;color:var(--ink-2);margin:12px 0 4px}.stat b{color:var(--ink)}
+h2.sec{font-family:"Barlow Condensed",sans-serif;font-size:24px;text-transform:uppercase;letter-spacing:.03em;margin:22px 0 4px;padding-bottom:4px;border-bottom:2px solid var(--ink);display:flex;justify-content:space-between;align-items:baseline}
+h2.sec small,h3.fam small{font-family:"IBM Plex Mono",monospace;font-size:12px;color:var(--ink-2);font-weight:400;text-transform:none;letter-spacing:0}
+h3.fam{font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-2);margin:14px 0 6px;display:flex;justify-content:space-between}
+.list{display:flex;flex-direction:column;gap:7px}
+.row{background:var(--card);border:1px solid var(--line-2);border-left:4px solid var(--line);border-radius:var(--r);padding:10px 12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.row.ok{border-left-color:var(--accent)}.row.zero{border-left-color:var(--ink-2)}
+.row .id{flex:1 1 240px;min-width:0}.row .nm{font-weight:600;line-height:1.3}
+.row .mt{font-size:12px;color:var(--ink-2);margin-top:3px;font-family:"IBM Plex Mono",monospace;line-height:1.5}
+.row .ec{font-size:12px;margin-top:2px;font-weight:600}.ec.pos{color:var(--accent)}.ec.neg{color:var(--alert)}
+.saisie{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.saisie label{display:flex;align-items:center;gap:4px;border:2px solid var(--line);border-radius:var(--r);background:var(--paper);padding:0 8px;min-height:44px}
+.saisie input{width:92px;border:0;background:transparent;min-height:40px;font-family:"IBM Plex Mono",monospace;font-size:17px;text-align:right}
+.saisie input:focus{outline:none}.saisie label:focus-within{border-color:var(--accent)}
+.saisie .u{font-size:12px;color:var(--ink-2)}
+.b{min-height:44px;min-width:44px;padding:0 10px;border-radius:var(--r);border:2px solid var(--line);background:var(--card);cursor:pointer;font-size:13px;font-weight:600}
+.b.hh{border-color:var(--accent);color:var(--accent)}
+.vide{padding:30px 0;text-align:center;color:var(--ink-2)}
+dialog{border:1px solid var(--line);border-radius:12px;padding:18px;max-width:520px;width:calc(100% - 24px);background:var(--card);color:var(--ink)}dialog::backdrop{background:rgba(18,33,29,.5)}
+dialog h2{font-family:"Barlow Condensed",sans-serif;font-size:24px;margin:0 0 6px}dialog p{font-size:14px;color:var(--ink-2)}
+dialog input{width:100%;min-height:44px;border:2px solid var(--line);border-radius:var(--r);padding:8px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:var(--r);border:2px solid var(--accent);background:var(--accent);color:#fff;font-weight:600;cursor:pointer;text-decoration:none}.btn.ghost{background:var(--card);color:var(--ink);border-color:var(--line)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:var(--r);opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;z-index:50}.toast.on{opacity:1}
+@media (max-width:560px){.wrap{padding:10px 12px}.head-in{padding:8px 12px}.mark span{font-size:19px}.saisie input{width:76px}.row .id{flex-basis:100%}}
+</style>
+</head>
+<body>
+<div class="head">
+  <div class="head-in">
+    <div class="mark"><img src="brand/logo-noir.png" alt="Maison Savary"><span>Produits finis</span></div>
+    <input type="date" id="date" aria-label="Date de l'inventaire">
+    <button class="who" id="who">Qui compte ?</button>
+    <button class="valtop" id="valider">Valider l'inventaire</button>
+  </div>
+  <div class="sync"><span class="dot" id="dot"></span><span id="sync-t">local</span></div>
+  <div class="prog"><i id="prog" style="width:0"></i></div>
+</div>
+<main class="wrap">
+  <input class="search" id="q" type="search" placeholder="Rechercher : flan vanille, cookie, S/flanSv, 0469…" aria-label="Rechercher un produit">
+  <div class="flt"><div class="t"><span>État</span><button id="e-tout">Tout</button></div><div class="chips" id="c-etat"></div></div>
+  <div class="flt"><div class="t"><span>Famille</span><button id="f-tout">Tout</button></div><div class="chips" id="c-fam"></div></div>
+  <div class="tgl"><button class="chip" id="t-stk" aria-pressed="false">Avec stock dans Hello Harel</button><button class="chip" id="t-rest" aria-pressed="false">Reste à compter</button></div>
+  <div class="stat" id="stat"></div>
+  <div id="liste"></div>
+</main>
+<div class="toast" id="toast"></div>
+<script src="produits-finis-data.js"></script>
+<script>
+/* Inventaire des produits fabriqués en 2026 (catalogue : produits-finis-data.js).
+   Comptages : table n8n partagée avec l'inventaire MP, clé date|PF|id produit HH.
+   « Valider l'inventaire » : même relais que les MP → BROUILLON d'inventaire Hello Harel (zone PF), jamais validé. */
+const SYNC = {url: "https://n8n.srv994189.hstgr.cloud/webhook/inventaire-mp", token: "6479e2122ab6"};
+const HHW = {url: "https://inventaire-mp-hh.paul-5af.workers.dev", token: "bf30b62e7435b2f81745364f"};
+const KEY = "pf-inv-v1", ZONE = "PF";
+const $ = s => document.querySelector(s), esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt = n => (Math.round(n * 1000) / 1000).toLocaleString("fr-FR");
+const dmy = d => d ? d.split("-").reverse().join("/") : "";
+const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+const norm = s => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/œ/g, "oe");
+function toast(m){ const t = $("#toast"); t.textContent = m; t.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("on"), 2600); }
+
+/* ---------- catalogue et catégories ---------- */
+const ETATS = ["Frais", "Surgelé", "Intermédiaires", "Autres"];
+const FAM_FINIS = [["Flans", /flan/], ["Fondants", /fondant/], ["Cookies", /cookie/], ["Pains d'épices", /pain d.?epices/], ["Pains & brioches", /pain|ciabatta|focaccia|brioche|camb|tradi|bara/]];
+const FAM_INTER = [["Levains & recettes de pain", /levain|recette|graine/], ["Appareils & garnitures", /appareil|crumble|confit|poche|creme/], ["Pâtes", /pate|brioche/]];
+const FAM_ORDRE = [...FAM_FINIS, ...FAM_INTER].map(f => f[0]).concat("Autres");
+function etatDe(cat, code, l){
+  if (/surgel/i.test(cat)) return "Surgelé"; if (/frais/i.test(cat)) return "Frais"; if (/interm/i.test(cat)) return "Intermédiaires";
+  if (/^s\//i.test(code) || /surg/.test(l)) return "Surgelé"; if (/^f\//i.test(code) || /frais/.test(l)) return "Frais";
+  if (/poche|confit|appareil|pate|recette/.test(l)) return "Intermédiaires"; return "Autres";
+}
+const PROD = PF.map(([id, c, n, cat, u, stk, der, nb]) => {
+  const l = norm(n), e = etatDe(cat, c, l), fams = e === "Intermédiaires" ? FAM_INTER : FAM_FINIS;
+  const f = (fams.find(([, re]) => re.test(l)) || ["Autres"])[0];
+  return {id, c, n, u, stk, st: stk.reduce((s, x) => s + x[1], 0), der, nb, e, f, s: norm(c + " " + n + " " + e + " " + f)};
+}).sort((a, b) => ETATS.indexOf(a.e) - ETATS.indexOf(b.e) || FAM_ORDRE.indexOf(a.f) - FAM_ORDRE.indexOf(b.f) || a.n.localeCompare(b.n, "fr"));
+const PID = Object.fromEntries(PROD.map(p => [p.id, p]));
+
+/* ---------- état local ---------- */
+let S = {date: today(), who: "", c: {}, pending: {}, inv: {}, fe: [], ff: [], stk: false, rest: false};
+try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
+S.date = today();
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+const jour = () => (S.c[S.date] ||= {});
+const ck = id => S.date + "|" + ZONE + "|" + id;
+const compte = id => jour()[id] && jour()[id].q != null;
+
+/* ---------- synchro (table n8n) ---------- */
+async function appel(a, obj){ const r = await fetch(SYNC.url + "?token=" + encodeURIComponent(SYNC.token) + "&a=" + a + "&q=" + encodeURIComponent(JSON.stringify(obj))); return r.json(); }
+function dot(cl, t){ $("#dot").className = "dot " + cl; $("#sync-t").textContent = t; }
+function envoyer(id){ S.pending[ck(id)] = 1; save(); dot("wait", "à envoyer…"); clearTimeout(envoyer.t); envoyer.t = setTimeout(vider, 1500); }
+async function vider(){
+  if (navigator.onLine === false) return dot("err", "hors ligne — conservé sur ce téléphone");
+  for (const k of Object.keys(S.pending)){
+    const [d, , ids] = k.split("|"), id = Number(ids), p = PID[id], c = (S.c[d] || {})[id] || {q: null};
+    try {
+      await appel("ecrire", {cle: k, date: d, zone: ZONE, produit_id: id, produit: p?.n, code: p?.c, formats: JSON.stringify(c.q == null ? {_vide: 1} : {}), vrac: 0,
+        total: c.q ?? 0, unite: p?.u || "", lot: "", dlc: "", compte_par: c.who || S.who, maj: new Date(c.t || Date.now()).toISOString()});
+      delete S.pending[k]; save();
+    } catch (e) { return dot("err", "hors ligne — conservé sur ce téléphone"); }
+  }
+  dot("ok", "synchronisé");
+}
+async function pull(){
+  try {
+    const r = await appel("lire", {date: S.date}); let n = 0;
+    for (const x of r.rows || []){
+      const [d, z, ids] = x.cle.split("|"); if (d !== S.date || z !== ZONE) continue;
+      const id = Number(ids); if (!PID[id] || S.pending[x.cle]) continue;
+      const loc = jour()[id], t = Date.parse(x.maj) || 0; if (loc && (loc.t || 0) >= t) continue;
+      let f = {}; try { f = JSON.parse(x.formats || "{}"); } catch (e) {}
+      jour()[id] = {q: f._vide ? null : Number(x.total) || 0, who: x.compte_par, t}; n++;
+    }
+    save(); dot("ok", "synchronisé"); if (n) rendre();
+  } catch (e) { dot("err", "hors ligne"); }
+}
+
+/* ---------- affichage ---------- */
+function filtres(){
+  const q = norm($("#q").value).split(/\s+/).filter(Boolean);
+  return PROD.filter(p => (!S.fe.length || S.fe.includes(p.e)) && (!S.ff.length || S.ff.includes(p.f)) && (!S.stk || p.st > 0) && (!S.rest || !compte(p.id)) && q.every(w => p.s.includes(w)));
+}
+function puces(){
+  const parE = {}, parF = {}; PROD.forEach(p => { parE[p.e] = (parE[p.e] || 0) + 1; if (!S.fe.length || S.fe.includes(p.e)) parF[p.f] = (parF[p.f] || 0) + 1; });
+  $("#c-etat").innerHTML = ETATS.filter(e => parE[e]).map(e => `<button class="chip" data-e="${e}" aria-pressed="${S.fe.includes(e)}">${e} <small>${parE[e]}</small></button>`).join("");
+  S.ff = S.ff.filter(f => parF[f]);
+  $("#c-fam").innerHTML = FAM_ORDRE.filter(f => parF[f]).map(f => `<button class="chip" data-f="${esc(f)}" aria-pressed="${S.ff.includes(f)}">${esc(f)} <small>${parF[f]}</small></button>`).join("");
+  $("#t-stk").setAttribute("aria-pressed", S.stk); $("#t-rest").setAttribute("aria-pressed", S.rest);
+}
+function ligne(p){
+  const c = jour()[p.id], q = c?.q, fait = q != null, u = p.u;
+  const locs = p.stk.map(([l, v]) => esc(l) + " " + fmt(v)).join(" · ");
+  const ec = fait && p.st >= 0 ? q - p.st : null;
+  return `<div class="row ${fait ? (q === 0 ? "zero" : "ok") : ""}" data-id="${p.id}">
+    <div class="id"><div class="nm">${esc(p.n)}</div>
+      <div class="mt">${esc(p.c)} · stock HH ${fmt(p.st)} ${u}${locs ? " (" + locs + ")" : ""}<br>dernière fabrication ${dmy(p.der)} · ${p.nb} lot${p.nb > 1 ? "s" : ""} en 2026</div>
+      ${ec != null && Math.abs(ec) > 1e-9 ? `<div class="ec ${ec > 0 ? "pos" : "neg"}">Écart avec HH : ${ec > 0 ? "+" : ""}${fmt(ec)} ${u}</div>` : fait ? `<div class="ec pos">Conforme au stock HH</div>` : ""}
+      ${fait && c.who ? `<div class="mt">compté par ${esc(c.who)}</div>` : ""}</div>
+    <div class="saisie"><label><input type="number" inputmode="decimal" step="any" min="0" data-q="${p.id}" value="${fait ? q : ""}" placeholder="—" aria-label="Quantité comptée, ${esc(p.n)}"><span class="u">${u}</span></label>
+      ${p.st > 0 ? `<button class="b hh" data-hh="${p.id}" title="Mettre le stock Hello Harel">= HH</button>` : ""}<button class="b" data-z="${p.id}" title="Aucun en stock">0</button>${fait ? `<button class="b" data-x="${p.id}" aria-label="Effacer le comptage">✕</button>` : ""}</div></div>`;
+}
+function rendre(){
+  puces();
+  const L = filtres(), tous = PROD.filter(p => (!S.fe.length || S.fe.includes(p.e)) && (!S.ff.length || S.ff.includes(p.f)));
+  const n = tous.filter(p => compte(p.id)).length, ecarts = tous.filter(p => compte(p.id) && Math.abs(jour()[p.id].q - p.st) > 1e-9).length;
+  $("#prog").style.width = (tous.length ? n / tous.length * 100 : 0) + "%";
+  $("#stat").innerHTML = `<span><b>${n} / ${tous.length}</b> comptés dans la sélection</span><span><b>${ecarts}</b> écart${ecarts > 1 ? "s" : ""} avec Hello Harel</span><span>Stock HH relevé le ${dmy(PF_AT)}</span>`;
+  if (!L.length) return $("#liste").innerHTML = `<p class="vide">Aucun produit ne correspond.</p>`;
+  let h = "", e0 = "", f0 = "";
+  for (const p of L){
+    if (p.e !== e0){ const E = L.filter(x => x.e === p.e); h += (e0 ? "</div>" : "") + `<h2 class="sec">${p.e}<small>${E.filter(x => compte(x.id)).length} / ${E.length}</small></h2>`; e0 = p.e; f0 = ""; }
+    if (p.f !== f0){ const F = L.filter(x => x.e === p.e && x.f === p.f); h += (f0 ? "</div>" : "") + `<h3 class="fam">${esc(p.f)}<small>${F.filter(x => compte(x.id)).length} / ${F.length}</small></h3><div class="list">`; f0 = p.f; }
+    h += ligne(p);
+  }
+  $("#liste").innerHTML = h + "</div>";
+}
+function poser(id, q){
+  if (q != null && !S.who){ demanderQui(); }
+  jour()[id] = {q, who: S.who, t: Date.now()}; envoyer(id);
+}
+
+/* ---------- événements ---------- */
+$("#c-etat").onclick = e => { const b = e.target.closest("[data-e]"); if (!b) return; const v = b.dataset.e; S.fe = S.fe.includes(v) ? S.fe.filter(x => x !== v) : [...S.fe, v]; save(); rendre(); };
+$("#c-fam").onclick = e => { const b = e.target.closest("[data-f]"); if (!b) return; const v = b.dataset.f; S.ff = S.ff.includes(v) ? S.ff.filter(x => x !== v) : [...S.ff, v]; save(); rendre(); };
+$("#e-tout").onclick = () => { S.fe = []; S.ff = []; save(); rendre(); };
+$("#f-tout").onclick = () => { S.ff = []; save(); rendre(); };
+$("#t-stk").onclick = () => { S.stk = !S.stk; save(); rendre(); };
+$("#t-rest").onclick = () => { S.rest = !S.rest; save(); rendre(); };
+$("#q").oninput = rendre;
+$("#liste").addEventListener("change", e => { const id = Number(e.target.dataset.q); if (!id) return; const v = String(e.target.value).trim().replace(",", ".");
+  poser(id, v === "" ? null : Math.max(0, Number(v) || 0)); rendre(); });
+$("#liste").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return;
+  const id = Number(b.dataset.hh || b.dataset.z || b.dataset.x); if (!id) return;
+  poser(id, b.dataset.hh ? PID[id].st : b.dataset.z ? 0 : null); rendre(); });
+$("#date").value = S.date;
+$("#date").onchange = () => { S.date = $("#date").value || today(); save(); rendre(); pull(); };
+
+function demanderQui(){
+  let d = $("#dlg-who"); if (!d){ d = document.createElement("dialog"); d.id = "dlg-who"; document.body.appendChild(d); }
+  d.innerHTML = `<h2>Qui compte ?</h2><p>Votre prénom est enregistré avec chaque comptage et dans le brouillon Hello Harel.</p><input type="text" id="who-in" value="${esc(S.who)}" placeholder="Prénom" autocomplete="given-name"><div class="bar"><button class="btn" id="who-ok">Valider</button><button class="btn ghost" id="who-no">Annuler</button></div>`;
+  d.showModal(); $("#who-in").focus();
+  d.onclick = e => { if (e.target.id === "who-no") d.close(); if (e.target.id === "who-ok"){ const v = $("#who-in").value.trim(); if (!v) return; S.who = v; save(); majQui(); d.close(); } };
+}
+const majQui = () => $("#who").textContent = S.who ? "👤 " + S.who : "Qui compte ?";
+$("#who").onclick = demanderQui;
+
+async function valider(){
+  const produits = PROD.filter(p => compte(p.id)).map(p => ({pid: p.id, nom: p.c + " - " + p.n, parts: [{f: "", q: Math.round(jour()[p.id].q * 1000) / 1000}]}));
+  if (!produits.length) return toast("Rien de saisi pour le " + dmy(S.date));
+  if (!S.who) return demanderQui();
+  if (!confirm(`Envoyer ${produits.length} produit(s) comptés le ${dmy(S.date)} dans Hello Harel, en brouillon d'inventaire (rien n'est validé dans HH) ?`)) return;
+  await vider();
+  const b = $("#valider"), txt = b.textContent; b.disabled = true; b.textContent = "Envoi à Hello Harel…";
+  let r; try { r = await (await fetch(HHW.url, {method: "POST", headers: {"Content-Type": "text/plain"}, body: JSON.stringify({token: HHW.token, date: S.date, zone: ZONE, who: S.who, produits, precedent: S.inv[S.date] || null})})).json(); }
+  catch (e) { r = {ok: false, erreur: "pas de réseau"}; }
+  b.disabled = false; b.textContent = txt;
+  let d = $("#dlg-hh"); if (!d){ d = document.createElement("dialog"); d.id = "dlg-hh"; document.body.appendChild(d); }
+  d.onclick = e => { if (e.target.id === "hh-ok") d.close(); };
+  if (!r.ok){ d.innerHTML = `<h2>Envoi refusé</h2><p>${esc(r.erreur || "erreur")}. Les comptages restent enregistrés ; rien n'a été écrit dans Hello Harel.</p><div class="bar"><button class="btn" id="hh-ok">Fermer</button></div>`; return d.showModal(); }
+  S.inv[S.date] = r.inventaire; save();
+  d.innerHTML = `<h2>Brouillon créé dans Hello Harel</h2><p>Inventaire n° ${r.inventaire} : ${r.produits} produit(s), ${r.lignesModifiees} ligne(s) modifiée(s). Il reste à le valider dans Hello Harel.</p>
+    ${(r.ignores || []).length ? `<p><b>Non envoyés (${r.ignores.length})</b><br>${r.ignores.map(x => esc((PID[x.pid]?.n || x.pid) + " : " + x.motif)).join("<br>")}</p>` : ""}
+    <div class="bar"><a class="btn" href="${esc(r.url)}" target="_blank" rel="noopener">Ouvrir dans Hello Harel</a><button class="btn ghost" id="hh-ok">Fermer</button></div>`;
+  d.showModal();
+}
+$("#valider").onclick = valider;
+
+majQui(); rendre(); vider(); pull();
+window.addEventListener("online", vider);
+setInterval(() => { if (document.visibilityState === "visible") { vider(); pull(); } }, 30000);
+</script>
+</body>
+</html>

@@ -4,158 +4,269 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Bilan valorisé — Maison Savary</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
-:root{--ink:#12211d;--ink-2:#3d4a45;--paper:#e6e8e1;--line:#ccd1c6;--accent:#0f6b57;--warn:#a6561b;--card:#fff}
-@media (prefers-color-scheme:dark){:root{--ink:#eef1ea;--ink-2:#b7c0b9;--paper:#121a17;--line:#2c3a35;--accent:#4cc3a4;--warn:#e0a06a;--card:#1a2420}}
+:root{--ink:#12211d;--ink-2:#3d4a45;--paper:#e6e8e1;--line:#ccd1c6;--line-2:#dfe3da;--accent:#0f6b57;--warn:#a6561b;--bad:#b3261e;--card:#fff}
+@media (prefers-color-scheme:dark){:root{--ink:#eef1ea;--ink-2:#b7c0b9;--paper:#121a17;--line:#2c3a35;--line-2:#22302b;--accent:#4cc3a4;--warn:#e0a06a;--bad:#f08a80;--card:#1a2420}}
 *{box-sizing:border-box}html,body{margin:0;background:var(--paper);color:var(--ink)}
-body{font:15px/1.4 "IBM Plex Sans",system-ui,-apple-system,sans-serif;padding:14px 16px 40px;max-width:980px;margin:0 auto}
-h1{font-size:22px;margin:4px 0 2px}.sub{color:var(--ink-2);margin:0 0 12px;font-size:13px}
-.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin:10px 0}
+body{font:15px/1.4 "IBM Plex Sans",system-ui,-apple-system,sans-serif;padding:14px 16px 40px;max-width:1040px;margin:0 auto}
+h1{font-family:"Barlow Condensed",sans-serif;font-size:28px;text-transform:uppercase;letter-spacing:.02em;margin:4px 0 2px}
+h2{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-2);margin:22px 0 6px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+h2 button{border:0;background:none;color:var(--accent);font:inherit;font-size:11px;cursor:pointer;padding:0;min-height:0}
+.sub{color:var(--ink-2);margin:0 0 12px;font-size:13px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:10px 0}
 label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--ink-2);text-transform:uppercase;letter-spacing:.06em}
-input,select,button{font:inherit;padding:8px 10px;border:2px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);min-height:40px}
+select,input,button{font:inherit;padding:8px 10px;border:2px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);min-height:44px}
+select#date{font-size:17px;font-weight:600;min-width:min(330px,100%)}
 button{cursor:pointer;font-weight:600}button.go{background:var(--ink);color:var(--paper);border-color:var(--ink)}
-.tot{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
-.k{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:10px 12px}
-.k small{display:block;color:var(--ink-2);font-size:12px;text-transform:uppercase;letter-spacing:.06em}.k b{font-size:21px}
-.k.all{background:var(--ink);color:var(--paper);border-color:var(--ink)}.k.all small{color:var(--paper);opacity:.75}
-.card{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:6px 12px;margin:10px 0;overflow-x:auto}
-table{border-collapse:collapse;width:100%}th,td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
-th{font-size:12px;color:var(--ink-2);text-transform:uppercase;letter-spacing:.05em}td.n,th.n{text-align:right;white-space:nowrap}
-tr:last-child td{border-bottom:0}.warn{color:var(--warn)}.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.chip{display:flex;align-items:center;gap:6px;padding:5px 9px;border:2px solid var(--line);border-radius:999px;background:var(--card);font-size:13px;cursor:pointer;min-height:34px}.chip input{min-height:0;width:auto;margin:0}.chip.on{border-color:var(--accent)}.mois{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;margin:8px 0}.mois button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 12px;border-radius:14px;text-align:left;min-height:56px}.mois button b{font-size:15px;text-transform:capitalize}.mois button small{font-size:11px;color:var(--ink-2);font-weight:400}.mois button.on{background:var(--ink);color:var(--paper);border-color:var(--ink)}.mois button.on small{color:var(--paper);opacity:.8}.mois button.part{border-color:var(--accent);border-style:dashed}.tag{display:inline-block;padding:1px 7px;border-radius:999px;background:var(--line);font-size:11px;margin-right:4px}.grp{font-size:12px;color:var(--ink-2);text-transform:uppercase;letter-spacing:.06em;margin:10px 0 2px}em{color:var(--ink-2);font-style:normal;font-size:12px;display:block}
-@media (max-width:560px){body{padding:10px 12px 40px}th,td{padding:6px 4px;font-size:13px}.k b{font-size:18px}}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:14px 0}
+.k{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:12px 14px}
+.k small{display:block;color:var(--ink-2);font-size:12px;text-transform:uppercase;letter-spacing:.06em}.k b{display:block;font-size:24px;font-family:"IBM Plex Mono",monospace;font-weight:500;margin:2px 0}.k span{font-size:12.5px;color:var(--ink-2)}
+.k.all{background:var(--ink);color:var(--paper);border-color:var(--ink)}.k.all small,.k.all span{color:var(--paper);opacity:.8}
+.pos{color:var(--accent)}.neg{color:var(--bad)}.warn{color:var(--warn)}
+.cats{display:grid;gap:10px}
+.src{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:10px 12px}
+.src-h{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.src-h button{min-height:36px;padding:4px 12px;border-radius:999px}
+.src-h button[aria-pressed=true]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.src-h em{font-style:normal;font-family:"IBM Plex Mono",monospace;font-size:13px;color:var(--ink-2)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:4px 11px;border:2px solid var(--line);border-radius:999px;background:var(--card);font-size:13.5px;font-weight:500}
+.chip small{font-family:"IBM Plex Mono",monospace;font-size:11px;color:var(--ink-2)}
+.chip[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--paper)}.chip[aria-pressed=true] small{color:var(--paper);opacity:.8}
+.card{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:4px 12px;overflow-x:auto}
+table{border-collapse:collapse;width:100%}th,td{padding:8px 6px;border-bottom:1px solid var(--line-2);text-align:left;vertical-align:top}
+th{font-size:11.5px;color:var(--ink-2);text-transform:uppercase;letter-spacing:.05em;font-weight:600}td.n,th.n{text-align:right;white-space:nowrap;font-family:"IBM Plex Mono",monospace}
+th.n{font-family:inherit}tr:last-child td{border-bottom:0}
+tr.tot td{font-weight:600;background:var(--paper)}tr.tot td:first-child{text-transform:uppercase;letter-spacing:.04em;font-size:13px}
+tr.cat{cursor:pointer}tr.cat td:first-child{padding-left:18px}tr.cat.on td:first-child{font-weight:600;color:var(--accent)}
+tr.grand td{font-weight:700;border-top:2px solid var(--ink)}
+.barre{height:6px;background:var(--line-2);border-radius:3px;margin-top:4px;max-width:180px}.barre i{display:block;height:100%;background:var(--accent);border-radius:3px}
+em.m{color:var(--ink-2);font-style:normal;font-size:12px;display:block}
+.tag{display:inline-block;padding:0 6px;border-radius:999px;background:var(--line-2);font-size:11px;margin-right:4px}
+.note{font-size:12.5px;color:var(--ink-2);margin:6px 0}
+@media (max-width:560px){body{padding:10px 12px 40px}th,td{padding:6px 4px;font-size:13px}.kpi{grid-template-columns:1fr 1fr;gap:8px}.k{padding:10px}.k b{font-size:19px}.hide-s{display:none}}
 </style>
 </head>
 <body>
-<h1>Bilan valorisé</h1>
-<p class="sub" id="sub">Quantités des inventaires × dernier prix d'achat. Pour chaque produit, c'est le comptage le plus récent parmi les inventaires retenus qui compte. Rien n'est envoyé à Hello Harel depuis cette page.</p>
+<h1>Bilan valorisé du stock</h1>
+<p class="sub" id="sub">Quantités inventoriées × dernier prix d'achat (matières premières, consommables) ou prix de revient de fabrication (produits finis). Rien n'est envoyé à Hello Harel depuis cette page.</p>
 <div class="bar">
-  <label>Période<select id="per"><option value="glob">Global : dernier comptage de chaque produit</option><option value="der">Dernier inventaire de chaque source</option><option value="mois">Un mois</option><option value="tri">Un trimestre</option><option value="an">Une année</option><option value="perso">Choix libre</option></select></label>
-  <label id="l-sel" hidden>&nbsp;<select id="sel"></select></label>
-  <label>Zone<select id="z"><option value="">Toutes les zones</option></select></label>
-  <label>Tri<select id="t"><option value="v">Valeur décroissante</option><option value="n">Nom</option></select></label>
-  <button class="go" id="csv">CSV</button>
+  <label>Inventaire du<select id="date"><option>Recherche des inventaires…</option></select></label>
+  <label>Comparer avec<select id="cmp"></select></label>
+  <button class="go" id="csv">Export CSV</button>
 </div>
-<div class="bar"><label><span>Sources</span><span class="chips"><label class="chip on"><input type="checkbox" id="s-mp" checked>Matières premières</label><label class="chip on"><input type="checkbox" id="s-co" checked>Consommables</label></span></label></div>
-<div class="grp">Mois (un clic = tous les inventaires du mois)</div><div class="mois" id="mois"></div>
-<details id="inv"><summary class="grp" style="cursor:pointer">Inventaires retenus (cocher / décocher pour fusionner ceux qu'on veut)</summary><div id="chips" class="chips"></div></details>
-<div class="tot" id="tot"></div>
+<p class="note" id="regle"></p>
+<div class="kpi" id="kpi"></div>
 <div id="warn"></div>
-<div class="card"><table><thead><tr><th>Produit</th><th class="n">Quantité</th><th class="n">Prix d'achat</th><th class="n">Valeur</th></tr></thead><tbody id="rows"></tbody></table></div>
+<h2><span>Catégories (cliquer pour sélectionner)</span><button id="tout">Tout afficher</button></h2>
+<div class="cats" id="cats"></div>
+<h2><span>Répartition de la valeur</span></h2>
+<div class="card"><table><thead><tr><th>Catégorie</th><th class="n hide-s">Réf.</th><th class="n">Valeur</th><th class="n">% du stock</th><th class="n" id="h-var">Variation</th></tr></thead><tbody id="rep"></tbody></table></div>
+<h2><span>Détail par produit</span></h2>
+<div class="bar"><input type="search" id="q" placeholder="Rechercher un produit, une zone…" style="flex:1 1 220px"><label>Tri<select id="t"><option value="v">Valeur décroissante</option><option value="d">Plus forte variation</option><option value="n">Nom</option></select></label></div>
+<div class="card"><table><thead><tr><th>Produit</th><th class="n">Quantité</th><th class="n hide-s">Prix unitaire</th><th class="n">Valeur</th><th class="n">Variation</th></tr></thead><tbody id="rows"></tbody></table></div>
+<script src="produits-finis-data.js"></script>
 <script>
 const SYNC = {url: "https://n8n.srv994189.hstgr.cloud/webhook/inventaire-mp", token: "6479e2122ab6"};
 const CO = {url: "https://script.google.com/macros/s/AKfycbzIhPZnwo3rPl2dNxVK0VTRii2EiRQEtt68mEFoLvzm3RilfeI3WRfo79ZNUx-vvQhG/exec", token: "553171"};
 const CO_DATES = ["2026-07-31","2026-08-10","2026-08-11","2026-08-12","2026-08-13","2026-08-14","2026-08-19","2026-08-28","2026-08-31","2026-09-01","2026-09-17","2026-10-22","2026-11-19","2026-11-25","2026-12-02"];   // dates déjà saisies dans le classeur ; les suivantes sont cherchées automatiquement
-const MP_DEBUT = "2026-11-15";
-const ZMP = {CFP: "Chambre froide pâtisserie", SB: "Stock boulangerie", SP: "Stock pâtisserie", CFN: "Chambre froide négative pâtisserie", U16: "Usine 16"};
-const SRC = {mp: "Matières premières", co: "Consommables"};
+const MP_DEBUT = "2026-11-15", FENETRE = 31;   // un produit non recompté le jour choisi reprend son dernier comptage des 31 jours précédents
+const ZMP = {CFP: "Chambre froide pâtisserie", SB: "Stock boulangerie", SP: "Stock pâtisserie", CFN: "Chambre froide négative pâtisserie", U16: "Usine 16", PF: "Produits finis"};
+const SRC = {mp: "Matières premières", co: "Consommables", pf: "Produits finis"}, SRCS = ["mp", "co", "pf"];
 const $ = s => document.querySelector(s), esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const eur = n => (Math.round(n * 100) / 100).toLocaleString("fr-FR", {minimumFractionDigits: 2, maximumFractionDigits: 2}) + " €";
+const eur = n => (Math.round(n * 100) / 100).toLocaleString("fr-FR", {minimumFractionDigits: 2, maximumFractionDigits: 2}).replace(/\u202f/g, "\u00a0") + "\u00a0€";
+const eur0 = n => Math.round(n).toLocaleString("fr-FR").replace(/\u202f/g, "\u00a0") + "\u00a0€";
+const sgn = (n, f = eur0) => (n > 0.005 ? "+" : n < -0.005 ? "−" : "") + f(Math.abs(n));
 const fmt = n => (Math.round(n * 1000) / 1000).toLocaleString("fr-FR");
 const dmy = d => d.split("-").reverse().join("/");
+const JOURS = ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."];
+const jourNom = d => JOURS[new Date(d + "T12:00:00Z").getUTCDay()] + " " + dmy(d);
+const decal = (d, n) => { const t = new Date(d + "T12:00:00Z"); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
 const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
-const norm = s => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
+const norm = s => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/œ/g, "oe").replace(/\s+/g, " ").trim();
 const appel = async (a, o) => (await fetch(SYNC.url + "?token=" + encodeURIComponent(SYNC.token) + "&a=" + a + "&q=" + encodeURIComponent(JSON.stringify(o)))).json();
 const coGet = async q => (await fetch(CO.url + "?token=" + encodeURIComponent(CO.token) + "&" + q + "&t=" + Date.now(), {redirect: "follow"})).json();
-let PRIX = {}, PRIXCO = {}, PRIXCON = {}, MAJ = "", CAT = {}, DATES = {mp: [], co: []}, CACHE = {}, SEL = new Set(), LIGNES = [], MANQUE = [];
+
+/* ---------- catégories métier (mêmes règles que les pages d'inventaire) ---------- */
+const CAT_MP = [   // copie de matieres-premieres.html (CATS)
+  ["Boissons", /vittel|\b(pellegrino|coca|oasis|orangina|fuzetea|ice tea|jus|eau|schweppes|limonade|soda|sirop)\b/],
+  ["Chocolat & cacao", /\b(chocolat|cacao|gianduja|nibs|couverture|schokinag|barry|callebaut)\b|pain chocolat/],
+  ["Légumes & herbes", /\b(tomate|tomates|tom|carotte|aubergine|courgette|salade|sal|concombre|poivron|persil|celeri|epinard|oignon(?! frit)|oignons|echalotes|ciboulette|cerfeuil|aneth|basilic|menthe|coriandre|verveine|champignon|forestier|batavia|roquette|sucrine|iceberg|mini)\b|pomme de terre/],
+  ["Huiles, sauces & condiments", /\b(huile|sauce|moutarde|ketchup|mayonnaise|vinaigre|vinaigrette|cornichon|pesto|olive|olives|caesar|barbecue)\b|creme vinaigre|oignon frit/],
+  ["Épices & arômes", /\b(epice|epices|cannelle|curry|paprika|origan|gingembre|vanille|matcha|the|curcuma|poivre|piment|muscade|safran|arome|ail|laurier|thym|romarin|estragon)\b/],
+  ["Charcuterie & viandes", /\b(jambon|lardon|lardons|chorizo|rosette|pastrami|boeuf|poulet|porc|viande|saucisse|roti|thon|echine)\b/],
+  ["Fruits & purées", /\b(puree|fruit|fruits|abricot|abricots|figue|cranberries|framboise|citron|orange|pomme|poire|banane|raisin|griotte|mangue|fraise|rhubarbe|litchi|passion|clementine|marron|confit|confits|pruneau|cerise|peche|ananas|kiwi|myrtille|cassis)\b/],
+  ["Levures & texturants", /levure|chimique|tradextra|\b(baking|pectine|gelatine|gomme|galligum|agar|novation|ameliorant|enzymes|acide|fipure|fibre|komplet|trennemulsion|emulsion|colorant|glacage|gelifiant|stabilisant|bicarbonate)\b/],
+  ["Produits laitiers & œufs", /\b(lait|creme|beurre|oeuf|oeufs|mascarpone|philadelphia|fromage|emmental|cheddar|parmesan|feta|chevre|mozzarella|tomme|moret|tost|comte|jaune d oeuf|blanc oeuf|yaourt|ricotta|raclette|gruyere)\b/],
+  ["Fruits secs, pralinés & pâtes", /\b(noisette|noisettes|amande|amandes|pistache|noix|pecan|pignon|praline|nougat|calisson|coco|cerneau|cerneaux|caraque|speculoos)\b|pate de (noisette|pistache|sesame|praline)/],
+  ["Sucres & édulcorants", /\b(sucre|cassonade|vergeoise|glucose|trimoline|miel|inuline|dextrose|fondant|isomalt|sorbitol)\b/],
+  ["Farines, céréales & graines", /\b(farine|semoule|amidon|son|flocons|gruau|malt|sesame|tournesol|courges|lin|graines|mais|avoine)\b/],
+  ["Épicerie", /\b(penne|spaghetti|pates|riz|basmati|wrap|sel|baton|perle)\b/],
+];
+const CAT_CO = [   // copie de consommables.html (CATS)
+  ["Gants, charlottes & vêtements jetables", /gant|charlotte|surchauss|blouse|combinaison|tablier|cache.?barbe|masque|kit visiteur|mocassin|poches? jetable/],
+  ["Nettoyage & désinfection", /nettoy|d[ée]sinf|d[ée]tergent|d[ée]capant|d[ée]tartrant|lessive|liquide vaisselle|vaisselle|lavette|[ée]ponge|spirale|brosse|balai|raclette|manche|pastille|gel |gha|lingette|lotion|tablette linge|spray|pulv[ée]ris|javel|bionym|dkap|dkal|degraiss|d[ée]graiss|plongy|klean|multi.?des|deterquat|gel wc|grattoir|distrib|savon|adoucisseur|sel pour/],
+  ["Papier essuyage, hygiène & sacs poubelle", /papier toilette|essuyage|sac poubelle|sacs poubelle|sp 150|poubelle|toilet|mouchoir/],
+  ["Moules & ustensiles de cuisson", /moule|tph|cadre|grille inox|plaque (?:or|alu)|cagette|bac de r[ée]tention|palette|pani.?tourte|marquis|baronnet|octo|nordia|golden/],
+  ["Papiers de cuisson & intercalaires", /papier (?:sulfuris|cuisson|ingraiss|mousseline|plissé|plisse|de calage|calage)|sulfuris|intercalaire|toile de|bobine papier|papier\./],
+  ["Gobelets, bols & contenants", /gobelet|bol |bol$|bouteil|flacon|couv(?:ercle)? ?gobelet|couvercle|porte gobelet|pot |barquette|verrine|contenant|bocal|ramequin/],
+  ["Boîtes pâtissières & cartons", /bo[iî]te|carton|fond carton|packaging individuel|boites? [àa] part|bp\d|gallia|d20|a1[0-9]|cadre carton|lebhar|couvercle (?:apet|blanc)|b\.int|coffret/],
+  ["Sacs & sachets", /sac |sacs|sachet|balluchon|croissant|kraft brun poign|housse|poche/],
+  ["Films, rubans & étiquettes", /film|ruban|[ée]tiquette|adh[ée]sif|rond simple face|languette|feuilles? a4|navigator|papier a4/],
+];
+const catMP = n => { const t = norm(n).replace(/^ancienne fiche\s*-\s*/, "").replace(/[^a-z0-9]+/g, " "); return (CAT_MP.find(([, re]) => re.test(t)) || ["Autres matières premières"])[0]; };
+const catCO = (n, f) => { const t = (n + " " + (f || "")).toLowerCase(); return (CAT_CO.find(([, re]) => re.test(t)) || ["Papeterie & divers"])[0]; };
+/* produits finis : état × famille (mêmes règles que produits-finis.html) */
+const FAM_FINIS = [["Flans", /flan/], ["Fondants", /fondant/], ["Cookies", /cookie/], ["Pains d'épices", /pain d.?epices/], ["Pains & brioches", /pain|ciabatta|focaccia|brioche|camb|tradi|bara/]];
+const FAM_INTER = [["Levains & recettes de pain", /levain|recette|graine/], ["Appareils & garnitures", /appareil|crumble|confit|poche|creme/], ["Pâtes", /pate|brioche/]];
+const PFCAT = {};
+for (const [id, c, n, cat] of (typeof PF !== "undefined" ? PF : [])){
+  const l = norm(n), e = /surgel/i.test(cat) ? "surgelés" : /frais/i.test(cat) ? "frais" : /interm/i.test(cat) ? "inter" : /^s\//i.test(c) ? "surgelés" : /^f\//i.test(c) ? "frais" : /poche|confit|appareil|pate|recette/.test(l) ? "inter" : "";
+  PFCAT[id] = e === "inter" ? "Intermédiaires · " + (FAM_INTER.find(([, re]) => re.test(l)) || ["autres"])[0] : (FAM_FINIS.find(([, re]) => re.test(l)) || ["Autres produits"])[0] + (e ? " " + e : "");
+}
+
+/* ---------- données ---------- */
+let PRIX = {}, PRIXCO = {}, PRIXCON = {}, PRIXPF = {}, MAJ = "", CAT = {}, DATES = {mp: [], co: [], pf: []}, CACHE = {}, SEL = new Set(), CUR = [], PREV = null;
 async function prix(){
   const r = await appel("lire", {date: "2000-01-01"});
   for (const x of r.rows || []){ if (!x.cle.startsWith("2000-01-01|PRIX|")) continue; let f = {}; try { f = JSON.parse(x.formats || "{}"); } catch (e) {}
     if (x.produit_id === 0) MAJ = f.maj || "";
     else if (f.k === "conso"){ if (f.h) PRIXCO[f.h] = Number(x.total) || 0; if (f.n) PRIXCON[norm(f.n)] = Number(x.total) || 0; }
+    else if (f.k === "pf") PRIXPF[f.pid] = Number(x.total) || 0;
     else PRIX[x.produit_id] = {p: Number(x.total) || 0, f: f.f || {}, d: f.d || ""}; }
   try { const c = await coGet("action=getData"); (c.p || []).forEach(p => CAT[norm(p.n)] = p); } catch (e) {}
 }
-async function datesMP(){
-  const jours = []; for (let d = new Date(MP_DEBUT + "T12:00:00Z"); d.toISOString().slice(0, 10) <= today(); d.setUTCDate(d.getUTCDate() + 1)) jours.push(d.toISOString().slice(0, 10));
-  const trouve = [];
-  for (let i = 0; i < jours.length; i += 8) await Promise.all(jours.slice(i, i + 8).map(async d => { try { const r = await appel("lire", {date: d}); const L = (r.rows || []).filter(x => x.cle.startsWith(d + "|") && ZMP[x.cle.split("|")[1]]); if (L.length){ CACHE["mp|" + d] = L; trouve.push(d); } } catch (e) {} }));
-  DATES.mp = trouve.sort();
+async function datesN8N(){   // une lecture par jour donne à la fois les MP et les produits finis
+  const jours = []; for (let d = MP_DEBUT; d <= today(); d = decal(d, 1)) jours.push(d);
+  const mp = [], pf = [];
+  for (let i = 0; i < jours.length; i += 8) await Promise.all(jours.slice(i, i + 8).map(async d => { try {
+    const L = ((await appel("lire", {date: d})).rows || []).filter(x => x.cle.startsWith(d + "|") && ZMP[x.cle.split("|")[1]]);
+    CACHE["n8n|" + d] = L;
+    if (L.some(x => x.cle.split("|")[1] !== "PF")) mp.push(d);
+    if (L.some(x => x.cle.split("|")[1] === "PF" && !/_vide/.test(x.formats || ""))) pf.push(d); } catch (e) {} }));
+  DATES.mp = mp.sort(); DATES.pf = pf.sort();
 }
 async function datesCO(){
-  const d0 = new Date(CO_DATES[CO_DATES.length - 1] + "T12:00:00Z"), plus = []; d0.setUTCDate(d0.getUTCDate() + 1);
-  for (let d = d0; d.toISOString().slice(0, 10) <= today(); d.setUTCDate(d.getUTCDate() + 1)) plus.push(d.toISOString().slice(0, 10));
+  const plus = []; for (let d = decal(CO_DATES[CO_DATES.length - 1], 1); d <= today(); d = decal(d, 1)) plus.push(d);
   const trouve = [];
   await Promise.all(plus.map(async d => { try { const r = await coGet("action=inventaire&date=" + d); if ((r.lignes || []).length){ CACHE["co|" + d] = r.lignes; trouve.push(d); } } catch (e) {} }));
   DATES.co = [...CO_DATES, ...trouve].sort();
 }
-const clef = (src, d) => src + "|" + d;
-function periodeDates(){   // coche les inventaires de la période choisie
-  const per = $("#per").value, v = $("#sel").value; SEL = new Set();
-  const tous = [...DATES.mp.map(d => ["mp", d]), ...DATES.co.map(d => ["co", d])];
-  const ok = d => per === "glob" || (per === "mois" && d.slice(0, 7) === v) || (per === "an" && d.slice(0, 4) === v) || (per === "tri" && trim(d) === v);
-  if (per === "der") { for (const s of ["mp", "co"]) { const L = DATES[s]; if (L.length) SEL.add(clef(s, L[L.length - 1])); } }
-  else if (per !== "perso") tous.forEach(([s, d]) => { if (ok(d)) SEL.add(clef(s, d)); });
-}
-const trim = d => d.slice(0, 4) + "-T" + (Math.floor((Number(d.slice(5, 7)) - 1) / 3) + 1);
-const MOIS = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
-function remplirSel(){
-  const per = $("#per").value, tous = [...DATES.mp, ...DATES.co], sel = $("#sel");
-  $("#l-sel").hidden = !["mois", "tri", "an"].includes(per); if ($("#l-sel").hidden) return;
-  const vals = [...new Set(tous.map(d => per === "mois" ? d.slice(0, 7) : per === "an" ? d.slice(0, 4) : trim(d)))].sort().reverse();
-  const nom = v => per === "mois" ? MOIS[Number(v.slice(5)) - 1] + " " + v.slice(0, 4) : per === "tri" ? v.replace("-T", " · trimestre ") : v;
-  const cur = sel.value; sel.innerHTML = vals.map(v => `<option value="${v}">${esc(nom(v))}</option>`).join(""); if (vals.includes(cur)) sel.value = cur;
-}
-function moisBtns(){
-  const dsrc = d => ["mp", "co"].filter(x => $("#s-" + x).checked && DATES[x].includes(d)), par = {};
-  for (const x of ["mp", "co"]) if ($("#s-" + x).checked) DATES[x].forEach(d => (par[d.slice(0, 7)] ||= []).push(clef(x, d)));
-  $("#mois").innerHTML = Object.keys(par).sort().reverse().map(m => { const L = par[m], n = L.filter(k => SEL.has(k)).length, nb = new Set(L.map(k => k.split("|")[1])).size, cl = n === L.length ? "on" : n ? "part" : "";
-    return `<button class="${cl}" data-m="${m}"><b>${MOIS[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}</b><small>${nb} inventaire${nb > 1 ? "s" : ""}${n && n < L.length ? " · partiel" : ""}</small></button>`; }).join("");
-}
-function puces(){ moisBtns();
-  const mk = s => DATES[s].length ? `<div class="grp" style="width:100%">${SRC[s]}</div>` + [...DATES[s]].reverse().map(d => `<label class="chip ${SEL.has(clef(s, d)) ? "on" : ""}"><input type="checkbox" data-k="${clef(s, d)}" ${SEL.has(clef(s, d)) ? "checked" : ""}>${dmy(d)}</label>`).join("") : "";
-  $("#chips").innerHTML = (!$("#s-co").checked ? "" : mk("co")) + (!$("#s-mp").checked ? "" : mk("mp")) || "<span class='sub'>Aucun inventaire trouvé.</span>";
-}
+async function n8nJour(d){ if (!CACHE["n8n|" + d]) CACHE["n8n|" + d] = ((await appel("lire", {date: d})).rows || []).filter(x => x.cle.startsWith(d + "|") && ZMP[x.cle.split("|")[1]]); return CACHE["n8n|" + d]; }
 async function lignesMP(d){
-  if (!CACHE["mp|" + d]) { const r = await appel("lire", {date: d}); CACHE["mp|" + d] = (r.rows || []).filter(x => x.cle.startsWith(d + "|") && ZMP[x.cle.split("|")[1]]); }
   const out = [];
-  for (const x of CACHE["mp|" + d]){ const z = x.cle.split("|")[1]; let f = {}; try { f = JSON.parse(x.formats || "{}"); } catch (e) {} if (f._m) continue;
-    const q = Number(x.total) || 0; if (!(q > 0)) continue; const pid = Number(x.cle.split("|")[2]), pr = PRIX[pid]; let val = 0, reste = q;
+  for (const x of await n8nJour(d)){ const z = x.cle.split("|")[1]; if (z === "PF") continue; let f = {}; try { f = JSON.parse(x.formats || "{}"); } catch (e) {} if (f._m) continue;
+    const q = Number(x.total) || 0, pid = Number(x.cle.split("|")[2]), pr = PRIX[pid]; let val = 0, reste = q;
     for (const [k, v] of Object.entries(f._s || {})){ const n = Number(v) || 0; if (!(n > 0) || k[0] !== "f") continue; const four = k.slice(1), pf = pr && (pr.f[four] || Object.entries(pr.f).find(([a]) => a.toLowerCase() === four.toLowerCase())?.[1]); val += n * (pf ? pf[0] : (pr ? pr.p : 0)); reste -= n; }
     if (reste > 1e-9) val += reste * (pr ? pr.p : 0);
-    out.push({src: "mp", key: "mp|" + pid + "|" + z, nom: x.produit, zone: ZMP[z], u: x.unite, q, p: pr ? pr.p : null, val, date: d}); }
+    out.push({src: "mp", key: "mp|" + pid + "|" + z, nom: x.produit, cat: catMP(x.produit), zone: ZMP[z], u: x.unite, q, p: pr ? pr.p : null, val, date: d}); }
+  return out;
+}
+async function lignesPF(d){
+  const out = [];
+  for (const x of await n8nJour(d)){ if (x.cle.split("|")[1] !== "PF" || /_vide/.test(x.formats || "")) continue;
+    const pid = Number(x.cle.split("|")[2]), q = Number(x.total) || 0, p = PRIXPF[pid];
+    out.push({src: "pf", key: "pf|" + pid, nom: x.produit, cat: PFCAT[pid] || "Autres produits", zone: "Produits finis", u: x.unite, q, p: p ?? null, val: q * (p || 0), date: d}); }
   return out;
 }
 async function lignesCO(d){
   if (!CACHE["co|" + d]) { const r = await coGet("action=inventaire&date=" + d); CACHE["co|" + d] = r.lignes || []; }
   const out = [];
-  for (const x of CACHE["co|" + d]){ const q = Number(x.q) || 0; if (!(q > 0)) continue; const c = CAT[norm(x.n)] || {}, p = (c.h != null && PRIXCO[String(c.h)] != null) ? PRIXCO[String(c.h)] : PRIXCON[norm(x.n)];
-    out.push({src: "co", key: "co|" + norm(x.n), nom: x.n, zone: c.s || "Consommables", u: "u", q, p: p ?? null, val: q * (p || 0), date: d}); }
+  for (const x of CACHE["co|" + d]){ const q = Number(x.q) || 0; const c = CAT[norm(x.n)] || {}, p = (c.h != null && PRIXCO[String(c.h)] != null) ? PRIXCO[String(c.h)] : PRIXCON[norm(x.n)];
+    out.push({src: "co", key: "co|" + norm(x.n), nom: x.n, cat: catCO(x.n, c.f), zone: c.s || "Consommables", u: "u", q, p: p ?? null, val: q * (p || 0), date: d}); }
   return out;
 }
-async function calculer(){
-  $("#rows").innerHTML = `<tr><td colspan="4">Chargement…</td></tr>`;
-  const retenus = [...SEL].map(k => k.split("|")).filter(([s]) => $("#s-" + s).checked).sort((a, b) => a[1].localeCompare(b[1])), par = new Map();
-  try { const res = []; for (let i = 0; i < retenus.length; i += 6) res.push(...await Promise.all(retenus.slice(i, i + 6).map(([s, d]) => s === "mp" ? lignesMP(d) : lignesCO(d))));
-    for (const L of res) for (const l of L) par.set(l.key, l); }   // les dates sont triées : le comptage le plus récent écrase les autres
-  catch (e) { $("#rows").innerHTML = `<tr><td colspan="4" class="warn">Hors ligne : impossible de lire un inventaire.</td></tr>`; return; }
-  LIGNES = [...par.values()]; MANQUE = LIGNES.filter(l => l.p == null); rendre();
+/* Stock au jour X : pour chaque produit (et zone), son comptage du jour X, sinon le dernier des 31 jours précédents. */
+async function position(X){
+  const de = decal(X, -FENETRE), par = new Map(), dates = {mp: new Set(), co: new Set(), pf: new Set()};
+  const lots = SRCS.flatMap(s => DATES[s].filter(d => d >= de && d <= X).map(d => [s, d])).sort((a, b) => a[1].localeCompare(b[1]));
+  const res = await Promise.all(lots.map(([s, d]) => (s === "mp" ? lignesMP(d) : s === "co" ? lignesCO(d) : lignesPF(d))));
+  for (const L of res) for (const l of L) par.set(l.key, l);   // dates croissantes : le plus récent l'emporte
+  const out = [...par.values()].filter(l => l.q > 0); out.forEach(l => dates[l.src].add(l.date));
+  return {L: out, dates};
 }
+
+/* ---------- affichage ---------- */
+function choixDates(){
+  const tout = {}; SRCS.forEach(s => DATES[s].forEach(d => (tout[d] ||= []).push(s)));
+  const L = Object.keys(tout).sort().reverse();
+  $("#date").innerHTML = L.map(d => `<option value="${d}">${jourNom(d)} — ${tout[d].map(s => SRC[s].replace("Matières premières", "MP")).join(", ")}</option>`).join("") || `<option value="">Aucun inventaire trouvé</option>`;
+  majCmp();
+}
+function majCmp(){
+  const X = $("#date").value, L = [...$("#date").options].map(o => o.value).filter(d => d && d < X), cur = $("#cmp").value;
+  $("#cmp").innerHTML = L.map(d => `<option value="${d}">${jourNom(d)}</option>`).join("") + `<option value="">Pas de comparaison</option>`;
+  $("#cmp").value = L.includes(cur) ? cur : (L[0] || "");
+}
+const dansSel = l => !SEL.size || SEL.has(l.src + "|" + l.cat);
 function rendre(){
-  const z = $("#z").value, L = LIGNES.filter(l => !z || l.zone === z), tri = $("#t").value;
-  const zs = [...new Set(LIGNES.map(l => l.zone))].sort((a, b) => a.localeCompare(b, "fr")), cur = $("#z").value;
-  $("#z").innerHTML = `<option value="">Toutes les zones</option>` + zs.map(n => `<option ${n === cur ? "selected" : ""}>${esc(n)}</option>`).join("");
-  L.sort((a, b) => tri === "n" ? a.nom.localeCompare(b.nom, "fr") : b.val - a.val);
-  const parZ = {}, parS = {}; LIGNES.forEach(l => { parZ[l.zone] = (parZ[l.zone] || 0) + l.val; parS[l.src] = (parS[l.src] || 0) + l.val; });
-  const total = LIGNES.reduce((s, l) => s + l.val, 0);
-  $("#tot").innerHTML = `<div class="k all"><small>Valeur totale du stock</small><b>${eur(total)}</b></div>` + Object.keys(SRC).filter(s => parS[s] != null).map(s => `<div class="k"><small>${SRC[s]}</small><b>${eur(parS[s])}</b></div>`).join("") + zs.map(n => `<div class="k"><small>${esc(n)}</small><b>${eur(parZ[n])}</b></div>`).join("");
-  $("#warn").innerHTML = MANQUE.length ? `<p class="warn">Prix d'achat introuvable pour ${MANQUE.length} produit(s) (comptés à 0 €) : ${esc(MANQUE.slice(0, 10).map(l => l.nom).join(", "))}${MANQUE.length > 10 ? "…" : ""}</p>` : "";
-  $("#rows").innerHTML = L.length ? L.map(l => `<tr><td>${esc(l.nom)}<em><span class="tag">${l.src === "mp" ? "MP" : "Conso"}</span>${esc(l.zone)} · inventaire du ${dmy(l.date)}</em></td><td class="n">${fmt(l.q)} ${esc(l.u)}</td><td class="n">${l.p == null ? '<span class="warn">—</span>' : eur(l.p) + "/" + esc(l.u)}</td><td class="n"><b>${eur(l.val)}</b></td></tr>`).join("") : `<tr><td colspan="4">Aucun inventaire retenu.</td></tr>`;
+  const sel = CUR.L.filter(dansSel), selP = PREV ? PREV.L.filter(dansSel) : [], C = $("#cmp").value;
+  const total = sel.reduce((s, l) => s + l.val, 0), totP = selP.reduce((s, l) => s + l.val, 0), tout = CUR.L.reduce((s, l) => s + l.val, 0);
+  const sansPrix = sel.filter(l => l.p == null), tri = sel.slice().sort((a, b) => b.val - a.val); let cum = 0, n80 = 0; for (const l of tri){ if (cum >= total * 0.8) break; cum += l.val; n80++; }
+  const X = $("#date").value;
+  $("#regle").innerHTML = `Stock au ${dmy(X)} : comptages de ce jour ; un produit non recompté ce jour-là reprend son dernier comptage des ${FENETRE} jours précédents. ` +
+    SRCS.filter(s => CUR.dates[s].size).map(s => `<b>${SRC[s]}</b> : ${[...CUR.dates[s]].sort().map(dmy).join(", ")}`).join(" · ") + (MAJ ? `. Prix relevés le ${dmy(MAJ)}.` : ".");
+  const v = total - totP, pct = totP ? v / totP * 100 : null;
+  $("#kpi").innerHTML = `<div class="k all"><small>${SEL.size ? "Valeur de la sélection" : "Valeur du stock"}</small><b>${eur0(total)}</b><span>${SEL.size ? (tout ? Math.round(total / tout * 100) : 0) + " % du stock total (" + eur0(tout) + ")" : "au " + dmy(X)}</span></div>` +
+    `<div class="k"><small>Variation${C ? " depuis le " + dmy(C) : ""}</small><b class="${v > 0 ? "pos" : v < 0 ? "neg" : ""}">${C ? sgn(v) : "—"}</b><span>${C ? (pct == null ? "pas de stock à comparer" : (pct > 0 ? "+" : "") + pct.toFixed(1).replace(".", ",") + " % · à prix constants") : "choisir une date de comparaison"}</span></div>` +
+    `<div class="k"><small>Références en stock</small><b>${sel.length}</b><span>${sansPrix.length ? `<span class="warn">${sansPrix.length} sans prix (comptées 0 €)</span>` : "toutes valorisées"}</span></div>` +
+    `<div class="k"><small>Concentration</small><b>${n80}</b><span>référence${n80 > 1 ? "s" : ""} = 80 % de la valeur</span></div>`;
+  $("#warn").innerHTML = sansPrix.length ? `<p class="note warn">Sans prix : ${esc(sansPrix.slice(0, 12).map(l => l.nom).join(", "))}${sansPrix.length > 12 ? "…" : ""}</p>` : "";
+  // puces de catégories, par source
+  const agg = (L, f) => { const m = {}; L.forEach(l => { const k = f(l); (m[k] ||= {n: 0, v: 0}); m[k].n++; m[k].v += l.val; }); return m; };
+  const parCat = agg(CUR.L, l => l.src + "|" + l.cat), parCatP = PREV ? agg(PREV.L, l => l.src + "|" + l.cat) : {}, parSrc = agg(CUR.L, l => l.src), parSrcP = PREV ? agg(PREV.L, l => l.src) : {};
+  const cats = s => Object.keys({...parCat, ...parCatP}).filter(k => k.startsWith(s + "|")).sort((a, b) => (parCat[b]?.v || 0) - (parCat[a]?.v || 0));
+  $("#cats").innerHTML = SRCS.filter(s => cats(s).length).map(s => { const K = cats(s), tous = K.every(k => SEL.has(k));
+    return `<div class="src"><div class="src-h"><button data-s="${s}" aria-pressed="${tous}">${SRC[s]}</button><em>${eur0(parSrc[s]?.v || 0)}</em></div><div class="chips">` +
+      K.map(k => `<button class="chip" data-k="${esc(k)}" aria-pressed="${SEL.has(k)}">${esc(k.split("|")[1])} <small>${eur0(parCat[k]?.v || 0)}</small></button>`).join("") + `</div></div>`; }).join("") || `<p class="note">Aucun comptage pour cette date.</p>`;
+  // répartition : une ligne par source (sous-total) puis ses catégories
+  const varCell = (a, b) => C ? `<span class="${a - b > 0.5 ? "pos" : a - b < -0.5 ? "neg" : ""}">${sgn(a - b)}</span>` : "—";
+  $("#h-var").textContent = C ? "Variation / " + dmy(C).slice(0, 5) : "Variation";
+  let h = "";
+  for (const s of SRCS){ const K = cats(s).filter(k => !SEL.size || SEL.has(k)); if (!K.length) continue;
+    const vS = K.reduce((a, k) => a + (parCat[k]?.v || 0), 0), vP = K.reduce((a, k) => a + (parCatP[k]?.v || 0), 0), nS = K.reduce((a, k) => a + (parCat[k]?.n || 0), 0);
+    h += `<tr class="tot"><td>${SRC[s]}</td><td class="n hide-s">${nS}</td><td class="n">${eur0(vS)}</td><td class="n">${total ? (vS / total * 100).toFixed(1).replace(".", ",") : 0} %</td><td class="n">${varCell(vS, vP)}</td></tr>`;
+    h += K.map(k => { const c = parCat[k] || {n: 0, v: 0}, p = total ? c.v / total * 100 : 0;
+      return `<tr class="cat ${SEL.has(k) ? "on" : ""}" data-k="${esc(k)}"><td>${esc(k.split("|")[1])}<div class="barre"><i style="width:${Math.min(100, p * 2)}%"></i></div></td><td class="n hide-s">${c.n}</td><td class="n">${eur0(c.v)}</td><td class="n">${p.toFixed(1).replace(".", ",")} %</td><td class="n">${varCell(c.v, parCatP[k]?.v || 0)}</td></tr>`; }).join(""); }
+  $("#rep").innerHTML = h ? h + `<tr class="grand"><td>Total${SEL.size ? " sélection" : ""}</td><td class="n hide-s">${sel.length}</td><td class="n">${eur0(total)}</td><td class="n">100 %</td><td class="n">${varCell(total, totP)}</td></tr>` : `<tr><td colspan="5">Aucun comptage.</td></tr>`;
+  // détail
+  const prevV = new Map(selP.map(l => [l.key, l])), q = norm($("#q").value), t = $("#t").value;
+  const D = sel.filter(l => !q || norm(l.nom + " " + l.cat + " " + l.zone).includes(q)).map(l => ({...l, d: l.val - (prevV.get(l.key)?.val || 0)}));
+  if (C) for (const [k, l] of prevV) if (!CUR.L.some(x => x.key === k) && (!q || norm(l.nom + " " + l.cat + " " + l.zone).includes(q))) D.push({...l, q: 0, val: 0, d: -l.val, sorti: true});
+  D.sort((a, b) => t === "n" ? a.nom.localeCompare(b.nom, "fr") : t === "d" ? Math.abs(b.d) - Math.abs(a.d) : b.val - a.val);
+  $("#rows").innerHTML = D.length ? D.slice(0, 400).map(l => `<tr><td>${esc(l.nom)}<em class="m"><span class="tag">${l.src === "mp" ? "MP" : l.src === "co" ? "Conso" : "PF"}</span>${esc(l.cat)} · ${esc(l.zone)}${l.sorti ? " · <b>plus en stock</b>" : l.date !== X ? " · compté le " + dmy(l.date) : ""}</em></td>
+    <td class="n">${fmt(l.q)} ${esc(l.u)}</td><td class="n hide-s">${l.p == null ? '<span class="warn">—</span>' : eur(l.p)}</td><td class="n"><b>${eur(l.val)}</b></td><td class="n">${C ? `<span class="${l.d > 0.005 ? "pos" : l.d < -0.005 ? "neg" : ""}">${sgn(l.d, eur)}</span>` : "—"}</td></tr>`).join("") +
+    (D.length > 400 ? `<tr><td colspan="5" class="note">… ${D.length - 400} autres lignes dans l'export CSV</td></tr>` : "") : `<tr><td colspan="5">Aucun produit.</td></tr>`;
 }
-const maj = async () => { periodeDates(); puces(); await calculer(); };
-$("#per").onchange = async () => { remplirSel(); await maj(); };
-$("#sel").onchange = maj; $("#s-mp").onchange = $("#s-co").onchange = async () => { document.querySelectorAll(".chip").forEach(c => { const i = c.querySelector("input"); if (i && i.id) c.classList.toggle("on", i.checked); }); puces(); await calculer(); };
-$("#chips").onchange = async e => { const k = e.target.dataset.k; if (!k) return; e.target.checked ? SEL.add(k) : SEL.delete(k); $("#per").value = "perso"; remplirSel(); puces(); await calculer(); };
-$("#mois").onclick = async e => { const b = e.target.closest("button[data-m]"); if (!b) return; const m = b.dataset.m, L = [];
-  for (const x of ["mp", "co"]) if ($("#s-" + x).checked) DATES[x].filter(d => d.slice(0, 7) === m).forEach(d => L.push(clef(x, d)));
-  const tout = L.every(k => SEL.has(k)); L.forEach(k => tout ? SEL.delete(k) : SEL.add(k)); $("#per").value = "perso"; remplirSel(); puces(); await calculer(); };
-$("#z").onchange = $("#t").onchange = rendre;
-$("#csv").onclick = () => { const z = $("#z").value, out = [["Source", "Zone", "Produit", "Unité", "Quantité", "Prix d'achat (unité)", "Valeur", "Inventaire du"]];
-  LIGNES.filter(l => !z || l.zone === z).forEach(l => out.push([SRC[l.src], l.zone, l.nom, l.u, l.q, l.p ?? "", Math.round(l.val * 100) / 100, l.date]));
-  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\ufeff" + out.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\r\n")], {type: "text/csv;charset=utf-8"})); a.download = "bilan-valorise.csv"; a.click(); };
-(async () => { $("#chips").innerHTML = "<span class='sub'>Recherche des inventaires…</span>";
-  await Promise.all([prix().catch(() => {}), datesMP(), datesCO()]);
-  if (MAJ) $("#sub").textContent += " Prix relevés le " + dmy(MAJ) + ".";
-  remplirSel(); await maj(); })();
+async function charger(){
+  const X = $("#date").value, C = $("#cmp").value; if (!X) return;
+  $("#rows").innerHTML = $("#rep").innerHTML = `<tr><td colspan="5">Chargement…</td></tr>`;
+  try { [CUR, PREV] = await Promise.all([position(X), C ? position(C) : null]); }
+  catch (e) { $("#rows").innerHTML = $("#rep").innerHTML = `<tr><td colspan="5" class="warn">Hors ligne : impossible de lire un inventaire.</td></tr>`; return; }
+  const ok = new Set(CUR.L.map(l => l.src + "|" + l.cat)); SEL = new Set([...SEL].filter(k => ok.has(k)));
+  rendre();
+}
+$("#date").onchange = () => { majCmp(); charger(); };
+$("#cmp").onchange = charger;
+$("#q").oninput = rendre; $("#t").onchange = rendre;
+$("#tout").onclick = () => { SEL.clear(); rendre(); };
+const basculer = k => { SEL.has(k) ? SEL.delete(k) : SEL.add(k); rendre(); };
+$("#cats").onclick = e => { const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.k) return basculer(b.dataset.k);
+  const s = b.dataset.s, K = [...new Set([...CUR.L, ...(PREV?.L || [])].filter(l => l.src === s).map(l => s + "|" + l.cat))], tous = K.every(k => SEL.has(k));
+  K.forEach(k => tous ? SEL.delete(k) : SEL.add(k)); rendre(); };
+$("#rep").onclick = e => { const r = e.target.closest("tr.cat"); if (r) basculer(r.dataset.k); };
+$("#csv").onclick = () => { const X = $("#date").value, C = $("#cmp").value, prevV = new Map((PREV?.L || []).map(l => [l.key, l]));
+  const out = [["Source", "Catégorie", "Zone", "Produit", "Unité", "Quantité", "Prix unitaire", "Valeur", "Compté le", ...(C ? ["Valeur au " + dmy(C), "Variation"] : [])]];
+  CUR.L.filter(dansSel).sort((a, b) => b.val - a.val).forEach(l => { const p = prevV.get(l.key)?.val || 0;
+    out.push([SRC[l.src], l.cat, l.zone, l.nom, l.u, l.q, l.p ?? "", Math.round(l.val * 100) / 100, l.date, ...(C ? [Math.round(p * 100) / 100, Math.round((l.val - p) * 100) / 100] : [])]); });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["﻿" + out.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(";")).join("\r\n")], {type: "text/csv;charset=utf-8"}));
+  a.download = "bilan-valorise_" + X + ".csv"; a.click(); };
+(async () => {
+  await Promise.all([prix().catch(() => {}), datesN8N(), datesCO()]);
+  choixDates(); await charger();
+})();
 </script>
 </body>
 </html>

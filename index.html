@@ -11,7 +11,7 @@
 :root{--ink:#12211d;--ink-2:#3d4a45;--paper:#e6e8e1;--line:#ccd1c6;--accent:#0f6b57}
 *{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--paper)}
 body{display:flex;flex-direction:column;font-family:"IBM Plex Sans",system-ui,-apple-system,sans-serif}
-nav{display:flex;gap:8px;background:var(--paper);padding:calc(env(safe-area-inset-top) + 8px) 10px 0;border-bottom:3px solid var(--ink)}
+nav{display:flex;gap:6px;background:var(--paper);padding:calc(env(safe-area-inset-top) + 8px) 10px 0;border-bottom:3px solid var(--ink)}
 nav button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:64px;padding:8px 6px;border:2px solid var(--line);border-bottom:0;border-radius:12px 12px 0 0;background:#fff;color:var(--ink-2);cursor:pointer;font:inherit}
 nav button img{height:20px;width:auto;display:block}
 nav button b{font-family:"Barlow Condensed",system-ui,sans-serif;font-size:21px;line-height:1;letter-spacing:.02em;text-transform:uppercase}
@@ -19,6 +19,7 @@ nav button small{font-size:11px;letter-spacing:.14em;text-transform:uppercase;fo
 nav button[aria-selected=true]{background:var(--ink);border-color:var(--ink);color:#fff;transform:translateY(3px);padding-bottom:11px}
 nav button[aria-selected=true] img{filter:invert(1) brightness(2)}
 nav button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+@media (max-width:560px){nav{gap:4px;padding-left:6px;padding-right:6px}nav button{min-height:56px;padding:6px 3px}nav button b{font-size:16px}nav button small{font-size:9px;letter-spacing:.08em}nav button img{height:15px}}
 iframe{flex:1;width:100%;border:0;background:var(--paper)}
 iframe[hidden]{display:none}
 </style>
@@ -27,14 +28,17 @@ iframe[hidden]{display:none}
 <nav role="tablist">
   <button role="tab" id="b-conso" aria-selected="true"><img src="brand/logo-noir.png" alt="Savary"><b>Consommables</b></button>
   <button role="tab" id="b-mp" aria-selected="false"><small>Inventaire</small><b>Matières premières</b></button>
+  <button role="tab" id="b-pf" aria-selected="false"><small>Inventaire</small><b>Produits finis</b></button>
   <button role="tab" id="b-bil" aria-selected="false"><small>Valeur du stock</small><b>Bilan</b></button>
 </nav>
 <iframe id="f-conso" title="Inventaire des consommables" hidden></iframe>
 <iframe id="f-mp" title="Inventaire des matières premières" hidden></iframe>
+<iframe id="f-pf" title="Inventaire des produits finis" hidden></iframe>
 <iframe id="f-bil" title="Bilan valorisé" hidden></iframe>
 <script>
 const T = {conso: {b: document.getElementById("b-conso"), f: document.getElementById("f-conso"), src: "consommables.html"},
            mp:    {b: document.getElementById("b-mp"),    f: document.getElementById("f-mp"),    src: "matieres-premieres.html"},
+           pf:    {b: document.getElementById("b-pf"),    f: document.getElementById("f-pf"),    src: "produits-finis.html"},
            bil:   {b: document.getElementById("b-bil"),   f: document.getElementById("f-bil"),   src: "bilan-valeur.html"}};
 function montrer(k){
   for (const x in T){ const on = x === k; T[x].b.setAttribute("aria-selected", on); T[x].f.hidden = !on;
@@ -42,7 +46,7 @@ function montrer(k){
   try { localStorage.setItem("onglet", k); } catch (e) {}
   history.replaceState(null, "", "#" + k);
 }
-T.conso.b.onclick = () => montrer("conso"); T.mp.b.onclick = () => montrer("mp"); T.bil.b.onclick = () => montrer("bil");
+T.conso.b.onclick = () => montrer("conso"); T.mp.b.onclick = () => montrer("mp"); T.pf.b.onclick = () => montrer("pf"); T.bil.b.onclick = () => montrer("bil");
 let k = location.hash.slice(1); if (!T[k]) { try { k = localStorage.getItem("onglet"); } catch (e) {} }
 montrer(T[k] ? k : "conso");
 </script>
