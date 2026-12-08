@@ -15,7 +15,8 @@ let ok = 0, ko = 0; const v = (c, m) => { c ? ok++ : ko++; console.log((c ? "OK 
     await ctx.route(/savary-hub|inventaire-mp-hh|script\.google/, r => r.fulfill({ json: { ok: false } }));
     const p = await ctx.newPage(); const err = []; p.on("pageerror", e => err.push(e.message));
     await p.goto(B + "compter.html?s=pf"); await p.evaluate(() => localStorage.clear()); await p.goto(B + "compter.html?s=pf");
-    await p.waitForSelector("#cats [data-c='Stock déporté STEF']"); await p.click("#cats [data-c='Stock déporté STEF']");
+    await p.waitForSelector("#cats [data-c='Stock déporté STEF']");
+    v((await p.$$eval("#cats .chip", C => C.map(c => c.dataset.c)))[1] === "Stock déporté STEF", "puce STEF juste après « Tout »"); await p.click("#cats [data-c='Stock déporté STEF']");
     await p.waitForFunction(() => document.querySelector(".row[data-id='280101'] input")?.value === "10", null, { timeout: 20000 });
     v(await p.locator("#liste .row").count() === 5, "5 lignes de palettes STEF");
     v(await p.inputValue(".row[data-id='280102'] input") === "4" && await p.inputValue(".row[data-id='280103'] input") === "1", "quantités 10 / 4 / 1 reprises");
