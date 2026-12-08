@@ -93,7 +93,7 @@ async function lireMois(m){
     const [d, z] = x.cle.split("|"), src = ZONES[z]; if (d !== m + "-01" || !src) continue;
     let f = {}; try { f = JSON.parse(x.formats || "{}"); } catch (e) {} if (f._vide) continue;
     const q = Number(x.total) || 0, p = f.pu ?? prixDe(src, x, f);   // pu : prix moyen repris de l'ancien bilan (fournisseurs à prix différents)
-    L.push({src, id: x.produit_id, nom: x.produit, cat: f.cat || "Autres", u: x.unite === "col" ? "colis" : x.unite === "cart" ? "cartons" : x.unite === "cage" ? "cagettes" : x.unite === "poch" ? "poches" : x.unite === "pièc" ? "pièces" : x.unite, q, p, val: q * (p || 0), qui: x.compte_par, maj: x.maj});
+    L.push({src, id: x.produit_id, nom: x.produit, cat: f.cat || "Autres", u: x.unite === "col" ? "colis" : x.unite === "cart" ? "cartons" : x.unite === "cage" ? "cagettes" : x.unite === "poch" ? "poches" : x.unite === "pale" ? "palettes" : x.unite === "pièc" ? "pièces" : x.unite, q, p, val: q * (p || 0), qui: x.compte_par, maj: x.maj});
   }
   return L;
 }

@@ -32,6 +32,7 @@
 <script src="catalogue.js"></script>
 <script src="produits-finis-data.js"></script>
 <script src="pf-congelateur.js"></script>
+<script src="pf-stef.js"></script>
 <script>
 /* Inventaire mensuel, une page pour les trois sections (?s=mp | co | pf).
    Un inventaire = un mois. Chaque produit a UNE quantité par mois : un nouveau comptage écrase le précédent.
@@ -112,7 +113,7 @@ function catalogueMP(){
   return MP.map(([id, c, n, b]) => ({id, hh: id, c, n, u: UNITE[b] || b, cat: catMP(n), arr: ARR[id] || ""}));
 }
 function cataloguePF(){   // lignes du fichier « Inventaire congélateur », dans son ordre, puis les autres produits finis Hello Harel
-  const L = (typeof PF_LIGNES !== "undefined" ? PF_LIGNES : []).map(([id, rub, n, u, , min, seuil, hh, f, carac], i) =>
+  const L = [...(typeof PF_LIGNES !== "undefined" ? PF_LIGNES : []), ...(typeof PF_STEF !== "undefined" ? PF_STEF : [])].map(([id, rub, n, u, , min, seuil, hh, f, carac], i) =>
     ({id, hh: hh || null, f, c: "", n, u, cat: rub, ord: i, min, seuil, carac, arr: hh ? FAB[hh] || "" : "", hors: !hh}));
   const vus = new Set(L.map(l => l.hh));
   const autres = PF.filter(([id]) => !vus.has(id)).map(([id, c, n, cat, u], i) => ({id, hh: id, f: 1, c, n, u: u === "Unité" ? "pièces" : (u || "u"), cat: "Autres produits finis (hors fichier congélateur)", ord: 1000 + i, arr: FAB[id] || ""}));
