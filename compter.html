@@ -21,6 +21,7 @@
   <div class="outils">
     <input class="search" id="q" type="search" placeholder="Rechercher un produit ou un code" aria-label="Rechercher">
     <button class="chip" id="rest" aria-pressed="false">Reste à compter</button>
+    <button class="chip" id="arc" aria-pressed="false" hidden>À recompter <small id="arc-n"></small></button>
   </div>
   <div class="cats" id="cats"></div>
   <p class="etat" id="etat"></p>
@@ -147,7 +148,11 @@ const moisCourant = () => today().slice(0, 7);
 function listeMois(){ const L = []; let [a, m] = moisCourant().split("-").map(Number); for (let i = 0; i < 12; i++){ L.push(a + "-" + String(m).padStart(2, "0")); if (--m === 0){ m = 12; a--; } } return L; }
 
 /* ---------- état local ---------- */
-let S = {who: "", c: {}, pending: {}, inv: {}, cat: "", rest: false};
+let S = {who: "", c: {}, pending: {}, inv: {}, cat: "", rest: false, arc: false};
+/* « À recompter » : lignes AAAA-MM-01|R<zone>|id de la table (total 1 = à recompter, 0 = levé), posées par le responsable.
+   Le repère disparaît tout seul dès qu'un comptage est saisi après lui. */
+let RC = {};
+const aRecompter = id => { const r = RC[id], c = cles()[id]; return !!r && !(c?.t > r.t); };
 try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
 let MOIS = moisCourant();   // le mois se met tout seul : toujours le mois en cours à l'ouverture
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
@@ -192,15 +197,18 @@ async function vider(){
 async function lire(){
   const m = MOIS;
   try {
-    const r = await appel("lire", {date: m + "-01"}); let n = 0;
+    const r = await appel("lire", {date: m + "-01"}); let n = 0; const rc = {};
     for (const x of r.rows || []){
-      const [d, z, ids] = x.cle.split("|"); if (d !== m + "-01" || z !== CFG.zone) continue;
+      const [d, z, ids] = x.cle.split("|");
+      if (d === m + "-01" && z === "R" + CFG.zone && Number(x.total) === 1){ let f = {}; try { f = JSON.parse(x.formats || "{}"); } catch (e) {} rc[Number(ids)] = {t: Date.parse(x.maj) || 0, motif: f.motif || ""}; continue; }
+      if (d !== m + "-01" || z !== CFG.zone) continue;
       const id = Number(ids); if (S.pending[m + "|" + id]) continue;
       const loc = (S.c[m] ||= {})[id], t = Date.parse(x.maj) || 0; if (loc && (loc.t || 0) >= t) continue;
       let f = {}; try { f = JSON.parse(x.formats || "{}"); } catch (e) {}
       S.c[m][id] = {q: f._vide ? null : Number(x.total) || 0, col: f.col, ux: f.ux, who: x.compte_par, t, n: x.produit}; n++;
     }
-    save(); etatSync("enregistré", "ok"); if (n && m === MOIS) rendre();   // reste « en attente » s'il y a des saisies non parties
+    const rcChange = JSON.stringify(rc) !== JSON.stringify(RC); if (m === MOIS) RC = rc;
+    save(); etatSync("enregistré", "ok"); if ((n || rcChange) && m === MOIS) rendre();   // reste « en attente » s'il y a des saisies non parties
   } catch (e) { etatSync(enAttente() ? "synchro en échec — gardé sur cet appareil" : "hors ligne", "err"); }
 }
 
@@ -208,8 +216,9 @@ async function lire(){
 function majEtat(){
   const n = PROD.filter(p => fait(p.id)).length, t = PROD.length;
   $("#prog").style.width = (t ? n / t * 100 : 0) + "%";
+  const nrc = PROD.filter(p => aRecompter(p.id)).length; $("#arc").hidden = !nrc; $("#arc-n").textContent = nrc;
   const s = $("#etat").dataset;
-  $("#etat").innerHTML = `<span><b>${n} / ${t}</b> comptés en ${nomMois(MOIS).toLowerCase()}${(() => { const m = PROD.filter(manque).length; return m ? ` · <b class="rouge">${m} en manque</b>` : ""; })()}</span><span class="sync ${s.s || ""}">${esc(s.t || "")}</span>`;
+  $("#etat").innerHTML = `<span><b>${n} / ${t}</b> comptés en ${nomMois(MOIS).toLowerCase()}${(() => { const m = PROD.filter(manque).length; return m ? ` · <b class="rouge">${m} en manque</b>` : ""; })()}${(() => { const r = PROD.filter(p => aRecompter(p.id)).length; return r ? ` · <b class="rouge">${r} à recompter</b>` : ""; })()}</span><span class="sync ${s.s || ""}">${esc(s.t || "")}</span>`;
 }
 function saisie(p){
   const c = cles()[p.id] || {};
@@ -225,12 +234,12 @@ function meta(p){
   const c = cles()[p.id], ok = c?.q != null;
   const arr = p.arr ? (SEC === "pf" ? "Dernière fabrication " : "Dernier arrivage ") + dmy(p.arr) : (p.hors ? "Pas de fiche produit fini dans Hello Harel" : SEC === "pf" ? "Pas de fabrication connue" : "Aucun arrivage dans Hello Harel");
   const carac = [p.carac, p.min ? "stock mini " + fmt(p.min) : ""].filter(Boolean).join(" · ");
-  return `${carac ? `<span class="carac">${esc(carac)}</span>` : ""}<span class="${p.arr ? "" : "pale"}">${arr}</span>${ok ? `<span class="qui">✓ ${p.par ? fmt(c.q) + " u · " : ""}${esc(c.who || "")}</span>` : ""}${manque(p) ? `<span class="bas">Manque : ${fmt(seuil(p) - c.q)} ${esc(p.u === "u" ? "u" : p.u)} sous le mini</span>` : ""}`;
+  return `${carac ? `<span class="carac">${esc(carac)}</span>` : ""}<span class="${p.arr ? "" : "pale"}">${arr}</span>${ok ? `<span class="qui">✓ ${p.par ? fmt(c.q) + " u · " : ""}${esc(c.who || "")}</span>` : ""}${aRecompter(p.id) ? `<span class="bas">À recompter</span>${RC[p.id].motif ? `<span class="note">${esc(RC[p.id].motif)}</span>` : ""}` : ""}${manque(p) ? `<span class="bas">Manque : ${fmt(seuil(p) - c.q)} ${esc(p.u === "u" ? "u" : p.u)} sous le mini</span>` : ""}`;
 }
-const ligne = p => `<div class="row${fait(p.id) ? " ok" : ""}${manque(p) ? " manque" : ""}" data-id="${p.id}"><div class="id"><div class="nm">${esc(p.n)}</div><div class="mt">${meta(p)}</div></div>${saisie(p)}</div>`;
+const ligne = p => `<div class="row${fait(p.id) && !aRecompter(p.id) ? " ok" : ""}${manque(p) || aRecompter(p.id) ? " manque" : ""}" data-id="${p.id}"><div class="id"><div class="nm">${esc(p.n)}</div><div class="mt">${meta(p)}</div></div>${saisie(p)}</div>`;
 function visibles(){
   const q = norm($("#q").value).split(/\s+/).filter(Boolean);
-  return PROD.filter(p => (!S.cat || p.cat === S.cat || q.length) && (!S.rest || !fait(p.id)) && q.every(w => p.s_.includes(w)));
+  return PROD.filter(p => (!S.cat || p.cat === S.cat || q.length) && (!S.rest || !fait(p.id) || aRecompter(p.id)) && (!S.arc || aRecompter(p.id)) && q.every(w => p.s_.includes(w)));
 }
 function rendre(){
   const parCat = {}; PROD.forEach(p => { const x = parCat[p.cat] ||= {n: 0, f: 0}; x.n++; if (fait(p.id)) x.f++; });
@@ -238,16 +247,18 @@ function rendre(){
   $("#cats").innerHTML = `<button class="chip" data-c="" aria-pressed="${!S.cat}">Tout <small>${PROD.length}</small></button>` +
     (SEC === "pf" ? Object.keys(parCat) : Object.keys(parCat).sort(ordreCat)).map(k => `<button class="chip${parCat[k].f === parCat[k].n ? " fini" : ""}" data-c="${esc(k)}" aria-pressed="${S.cat === k}">${esc(k)} <small>${parCat[k].f}/${parCat[k].n}</small></button>`).join("");
   $("#rest").setAttribute("aria-pressed", S.rest);
+  const nrc = PROD.filter(p => aRecompter(p.id)).length; if (!nrc) S.arc = false;
+  $("#arc").hidden = !nrc; $("#arc-n").textContent = nrc; $("#arc").setAttribute("aria-pressed", S.arc);
   majEtat();
   const L = visibles();
-  if (!L.length) return $("#liste").innerHTML = `<p class="vide">${S.rest ? "Tout est compté ici 👍" : "Aucun produit ne correspond."}</p>`;
+  if (!L.length) return $("#liste").innerHTML = `<p class="vide">${S.rest || S.arc ? "Tout est compté ici 👍" : "Aucun produit ne correspond."}</p>`;
   let h = "", c0 = null;
   for (const p of L){ if (p.cat !== c0){ h += (c0 !== null ? "</div>" : "") + `<h2 class="sec">${esc(p.cat)}</h2><div class="list">`; c0 = p.cat; } h += ligne(p); }
   $("#liste").innerHTML = h + "</div>";
 }
 function majLigne(id){
   const p = PID()[id], el = document.querySelector(`.row[data-id="${id}"]`); if (!p || !el) return rendre();
-  el.classList.toggle("ok", fait(id)); el.classList.toggle("manque", manque(p)); el.querySelector(".mt").innerHTML = meta(p); majEtat();
+  el.classList.toggle("ok", fait(id) && !aRecompter(id)); el.classList.toggle("manque", manque(p) || aRecompter(id)); el.querySelector(".mt").innerHTML = meta(p); majEtat();
   const cat = PROD.filter(x => x.cat === p.cat), b = document.querySelector(`#cats [data-c="${CSS.escape(p.cat)}"]`);
   if (b){ const n = cat.filter(x => fait(x.id)).length; b.querySelector("small").textContent = n + "/" + cat.length; b.classList.toggle("fini", n === cat.length); }
 }
@@ -264,6 +275,7 @@ $("#liste").addEventListener("keydown", e => { if (e.key !== "Enter" || e.target
   const I = [...document.querySelectorAll("#liste input")], i = I.indexOf(e.target); e.target.blur(); (I[i + 1] || e.target).focus(); });
 $("#cats").onclick = e => { const b = e.target.closest("[data-c]"); if (!b) return; S.cat = b.dataset.c; save(); rendre(); window.scrollTo({top: 0}); };
 $("#rest").onclick = () => { S.rest = !S.rest; save(); rendre(); };
+$("#arc").onclick = () => { S.arc = !S.arc; if (S.arc) S.cat = ""; save(); rendre(); window.scrollTo({top: 0}); };
 $("#q").oninput = rendre;
 
 function remplirMois(){
