@@ -34,7 +34,9 @@ Aucun compte : la page est publique. Qui compte est saisi à chaque inventaire (
 
 ## À savoir / reste à faire
 - État git au moment de la passation : `index.html` avait été supprimé localement sans commit (restauré avec le tutoriel) ; `matieres-premieres.html` contient des changements du 20/11 non commités (cohérents avec `app/`).
-- Textes à harmoniser : « Valider » (écran) vs « Envoyer » (README n8n, commentaires).
+- 08/12 : bouton « Envoyer » partout (plus « Valider ») ; charte des outils internes (noir, rouge Savary #e51a29, police système, vert = compté) dans `index.html`, `savary.css`, `consommables.html` ; plus de polices Google.
+- Synchro : l'état affiché découle des saisies réellement en attente (`S.pending` dans compter.html) ; un échec affiche le cadre rouge « Synchro en échec (données conservées) » + « Réessayer » et prévient une fois l'agent de suivi (`SavaryTuto.signaler`). Garde-fou : `node tests/synchro-et-charte.cjs` (Playwright, réseau simulé, 40 contrôles téléphone + ordinateur) à relancer après toute modif de la synchro.
+- `consommables.html`, `matieres-premieres.html`, `produits-finis.html`, `bilan-ancien.html` ne sont plus ouverts par les onglets (remplacés par `compter.html` et `bilan-valeur.html`) mais restent servis par adresse directe.
 - Écriture automatique dans HH : volontairement non faite (consigne 22/10 tant que les conditionnements HH ne sont pas reconfigurés).
 
 ## Contact

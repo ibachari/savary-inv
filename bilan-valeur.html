@@ -4,35 +4,34 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Bilan — Inventaire Savary</title>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="icon" type="image/png" sizes="32x32" href="brand/favicon-32.png">
 <link rel="stylesheet" href="savary.css">
 <style>
 .mois{display:flex;gap:8px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:none}.mois::-webkit-scrollbar{display:none}
 .mo{flex:none;min-width:132px;text-align:left;border:1px solid var(--line);border-radius:var(--r);background:var(--card);padding:10px 12px;cursor:pointer}
-.mo b{display:block;font-family:"Barlow Condensed",sans-serif;font-size:19px;text-transform:uppercase;letter-spacing:.02em}
-.mo span{display:block;font-family:"IBM Plex Mono",monospace;font-size:14px;margin-top:2px}
+.mo b{display:block;font-family:var(--sys);font-size:19px;text-transform:uppercase;letter-spacing:.02em}
+.mo span{display:block;font-family:var(--mono);font-size:14px;margin-top:2px}
 .mo small{display:block;font-size:11.5px;color:var(--ink-2);margin-top:2px}
 .mo[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}.mo[aria-pressed=true] small{color:#fff;opacity:.75}
 .tot{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:14px 0}
 .k{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px;cursor:pointer;text-align:left}
 .k small{display:block;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-2);font-weight:600}
-.k b{display:block;font-family:"IBM Plex Mono",monospace;font-size:21px;margin:4px 0 2px;white-space:nowrap}
+.k b{display:block;font-family:var(--mono);font-size:21px;margin:4px 0 2px;white-space:nowrap}
 .k span{font-size:12px;color:var(--ink-2)}
-.k.all{background:var(--accent);border-color:var(--accent);color:#fff;cursor:default}.k.all small,.k.all span{color:#fff;opacity:.85}
+.k.all{background:var(--ink);border-color:var(--ink);color:#fff;cursor:default}.k.all small,.k.all span{color:#fff;opacity:.85}
 .k[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink)}
 .pos{color:var(--accent)}.neg{color:var(--alert)}.k.all .pos,.k.all .neg{color:#fff}
 table{width:100%;border-collapse:collapse;font-size:14px}
 th,td{padding:8px 10px;border-top:1px solid var(--line-2);text-align:left;vertical-align:top}
 th{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-2);font-weight:600;border-top:0}
-td.n,th.n{text-align:right;font-family:"IBM Plex Mono",monospace;white-space:nowrap}
+td.n,th.n{text-align:right;font-family:var(--mono);white-space:nowrap}
 tr.cat{cursor:pointer}tr.cat:hover td{background:var(--paper)}tr.cat.on td{background:var(--accent-soft)}
-tr.src td{font-family:"Barlow Condensed",sans-serif;font-size:17px;font-weight:700;text-transform:uppercase;background:var(--paper)}
+tr.src td{font-family:var(--sys);font-size:17px;font-weight:700;text-transform:uppercase;background:var(--paper)}
 .barre{height:4px;background:var(--line-2);border-radius:2px;margin-top:5px}.barre i{display:block;height:100%;background:var(--accent);border-radius:2px}
 td em{display:block;font-style:normal;font-size:12px;color:var(--ink-2);margin-top:2px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;margin:10px 0}
 .titre2{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:22px 0 4px}
-.titre2 h2{margin:0;font-family:"Barlow Condensed",sans-serif;font-size:20px;text-transform:uppercase;letter-spacing:.03em}
+.titre2 h2{margin:0;font-family:var(--sys);font-size:20px;text-transform:uppercase;letter-spacing:.03em}
 .warn{color:var(--warn)}
 @media (max-width:600px){.tot{grid-template-columns:1fr 1fr}.k b{font-size:18px}.hide-s{display:none}th,td{padding:7px 8px}}
 </style>

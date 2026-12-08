@@ -4,7 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Inventaire — Maison Savary</title>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="icon" type="image/png" sizes="32x32" href="brand/favicon-32.png">
 <link rel="stylesheet" href="savary.css">
 </head>
@@ -14,7 +13,7 @@
     <div class="mark"><img src="brand/logo-noir.png" alt="Maison Savary" id="logo"><h1 id="titre">Inventaire</h1></div>
     <select id="mois" aria-label="Mois de l'inventaire"></select>
     <button class="pill" id="who">Qui compte ?</button>
-    <button class="pill go" id="valider">Valider</button>
+    <button class="pill go" id="valider">Envoyer</button>
   </div>
   <div class="prog"><i id="prog"></i></div>
 </header>
@@ -25,6 +24,7 @@
   </div>
   <div class="cats" id="cats"></div>
   <p class="etat" id="etat"></p>
+  <div class="alerte-sync" id="alerte-sync" role="alert" hidden><div><b>Synchro en échec (données conservées)</b><span id="alerte-txt"></span></div><button class="btn" id="reessayer">Réessayer</button></div>
   <div id="liste"><p class="vide">Chargement…</p></div>
 </main>
 <div class="toast" id="toast"></div>
@@ -35,7 +35,7 @@
 /* Inventaire mensuel, une page pour les trois sections (?s=mp | co | pf).
    Un inventaire = un mois. Chaque produit a UNE quantité par mois : un nouveau comptage écrase le précédent.
    Comptages : table n8n partagée, clé AAAA-MM-01|MMP|id (MCO pour les consommables, MPF pour les produits finis).
-   « Valider » : brouillon d'inventaire Hello Harel via le relais (jamais validé dans HH) ;
+   « Envoyer » : brouillon d'inventaire Hello Harel via le relais (jamais validé dans HH) ;
    pour les consommables, le classeur Google et l'annonce Slack sont aussi mis à jour, comme avant. */
 const SECTIONS = {
   mp: {titre: "Matières premières", zone: "MMP", hh: "MP"},
@@ -157,10 +157,25 @@ const cleTable = (m, id) => m + "-01|" + CFG.zone + "|" + id;
 
 /* ---------- synchro (table n8n) ---------- */
 const appel = async (a, o) => (await fetch(SYNC.url + "?token=" + SYNC.token + "&a=" + a + "&q=" + encodeURIComponent(JSON.stringify(o)))).json();
-function etatSync(t, cl){ $("#etat").dataset.s = cl || ""; $("#etat").dataset.t = t; majEtat(); }
+/* L'état affiché découle de ce qui reste réellement à envoyer (S.pending) : jamais « enregistré »
+   tant qu'une saisie attend sur l'appareil. Échec → bandeau rouge + « Réessayer », et alerte à l'agent de suivi. */
+const enAttente = () => Object.keys(S.pending || {}).length;
+let echec = "";   // dernier motif d'échec d'envoi, vide quand tout est parti
+function etatSync(t, cl){
+  if (cl === "ok" && enAttente()) { t = echec ? "en attente d'envoi" : "enregistrement…"; cl = echec ? "err" : "wait"; }
+  $("#etat").dataset.s = cl || ""; $("#etat").dataset.t = t; majEtat(); majAlerte();
+}
+function majAlerte(){
+  const n = enAttente(), a = $("#alerte-sync"); a.hidden = !(n && echec);
+  if (!a.hidden) $("#alerte-txt").textContent = `${n} saisie${n > 1 ? "s" : ""} gardée${n > 1 ? "s" : ""} sur cet appareil (${echec}). Elles repartent seules dès que le réseau revient.`;
+}
+function signalerEchec(motif){   // une fois par page ouverte : l'agent de suivi du portail est prévenu
+  if (signalerEchec.fait || navigator.onLine === false) return; signalerEchec.fait = 1;
+  try { window.top.SavaryTuto?.signaler(`Inventaire ${CFG.titre} : synchro en échec (${motif}), ${enAttente()} saisie(s) gardée(s) sur l'appareil`); } catch (e) {}
+}
 function envoyer(id){ S.pending[MOIS + "|" + id] = 1; save(); etatSync("enregistrement…", "wait"); clearTimeout(envoyer.t); envoyer.t = setTimeout(vider, 1200); }
 async function vider(){
-  if (navigator.onLine === false) return etatSync("hors ligne — gardé sur cet appareil", "err");
+  if (navigator.onLine === false){ if (enAttente()) echec = "pas de réseau"; return etatSync("hors ligne — gardé sur cet appareil", enAttente() ? "err" : ""); }
   const P = PID();
   for (const k of Object.keys(S.pending)){
     const [m, ids] = k.split("|"), id = Number(ids), c = (S.c[m] || {})[id] || {q: null}, p = P[id];
@@ -168,11 +183,11 @@ async function vider(){
       const r = await appel("ecrire", {cle: cleTable(m, id), date: m + "-01", zone: CFG.zone, produit_id: id, produit: p?.n || c.n || "", code: p?.c || "",
         formats: JSON.stringify(c.q == null ? {_vide: 1} : {cat: p?.cat || c.cat, hh: p?.hh || 0, ...(p?.f > 1 ? {f: p.f} : {}), ...(c.col != null ? {col: c.col, ux: c.ux, par: p?.par} : {}), ...(c.pu != null ? {pu: c.pu} : {})}),
         vrac: 0, total: c.q ?? 0, unite: p?.u || "", lot: "", dlc: "", compte_par: c.who || S.who, maj: new Date(c.t || Date.now()).toISOString()});
-      if (!r.ok) throw new Error(r.motif);
+      if (!r.ok) throw new Error(r.motif || "refus du serveur");
       delete S.pending[k]; save();
-    } catch (e) { return etatSync("envoi en attente — gardé sur cet appareil", "err"); }
+    } catch (e) { echec = /fetch|network|load failed|json/i.test(e.message) ? "serveur injoignable" : e.message; signalerEchec(echec); return etatSync("synchro en échec — gardé sur cet appareil", "err"); }
   }
-  etatSync("enregistré", "ok");
+  echec = ""; etatSync("enregistré", "ok");
 }
 async function lire(){
   const m = MOIS;
@@ -185,8 +200,8 @@ async function lire(){
       let f = {}; try { f = JSON.parse(x.formats || "{}"); } catch (e) {}
       S.c[m][id] = {q: f._vide ? null : Number(x.total) || 0, col: f.col, ux: f.ux, who: x.compte_par, t, n: x.produit}; n++;
     }
-    save(); etatSync("enregistré", "ok"); if (n && m === MOIS) rendre();
-  } catch (e) { etatSync("hors ligne", "err"); }
+    save(); etatSync("enregistré", "ok"); if (n && m === MOIS) rendre();   // reste « en attente » s'il y a des saisies non parties
+  } catch (e) { etatSync(enAttente() ? "synchro en échec — gardé sur cet appareil" : "hors ligne", "err"); }
 }
 
 /* ---------- affichage ---------- */
@@ -304,6 +319,7 @@ async function valider(){
     <div class="bar"><a class="btn" href="${esc(r.url)}" target="_blank" rel="noopener">Ouvrir dans Hello Harel</a><button class="btn ghost" id="hh-ok">Fermer</button></div>`);
 }
 $("#valider").onclick = valider;
+$("#reessayer").onclick = async () => { const b = $("#reessayer"); b.disabled = true; b.textContent = "Envoi…"; await vider(); b.disabled = false; b.textContent = "Réessayer"; if (!enAttente()) toast("Synchro rétablie : tout est enregistré"); };
 
 (async () => {
   remplirMois(); majQui();

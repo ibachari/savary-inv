@@ -4,24 +4,23 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Saisie inventaire — Maison Savary</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="icon" type="image/png" sizes="32x32" href="brand/favicon-32.png">
 <link rel="icon" type="image/png" sizes="256x256" href="brand/favicon-256.png">
 <link rel="apple-touch-icon" href="brand/favicon-256.png">
 <style>
 :root{
-  --ink:#12211d; --ink-2:#3d4a45; --paper:#e6e8e1; --card:#fff;
-  --line:#ccd1c6; --line-2:#e2e5dc;
-  --accent:#0f6b57; --accent-soft:#d9ebe4;
-  --signal:#b8690f; --signal-soft:#f7ecdc;
-  --alert:#b3261e; --alert-soft:#f9e2e0;
+  /* charte des outils internes Savary : noir, rouge Savary, police système (vert = compté) */
+  --ink:#1f1d1b; --ink-2:#5d5a57; --paper:#f6f3ef; --card:#fff;
+  --line:#e6e1db; --line-2:#efebe6;
+  --accent:#1f8a4c; --accent-soft:#e5f4ea; --rouge:#e51a29;
+  --signal:#a35f00; --signal-soft:#fff3dc;
+  --alert:#b5121f; --alert-soft:#fdecee;
+  --sys:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
   --zero:#78837c; --r:6px; --pad:16px;
 }
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
-body{background:var(--paper);color:var(--ink);font-family:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;font-size:15px;line-height:1.45;-webkit-text-size-adjust:100%;padding-bottom:104px}
+body{background:var(--paper);color:var(--ink);font-family:var(--sys);font-size:15px;line-height:1.45;-webkit-text-size-adjust:100%;padding-bottom:104px}
 .wrap{max-width:860px;margin:0 auto;padding:0 var(--pad)}
 button{font:inherit;color:inherit;cursor:pointer}
 input,select{font:inherit;color:inherit}
@@ -31,12 +30,12 @@ input,select{font:inherit;color:inherit}
 .top-in{display:flex;align-items:center;gap:10px;padding:9px var(--pad);max-width:860px;margin:0 auto;flex-wrap:wrap}
 .mark{display:flex;flex-direction:column;gap:3px;padding-right:10px;border-right:1px solid var(--line)}
 .mark img{height:15px;width:auto;align-self:flex-start;display:block}
-.mark span{display:block;font-family:"IBM Plex Mono",monospace;font-size:9.5px;letter-spacing:.22em;text-transform:uppercase;color:var(--ink-2);font-weight:600}
+.mark span{display:block;font-family:var(--mono);font-size:9.5px;letter-spacing:.22em;text-transform:uppercase;color:var(--ink-2);font-weight:600}
 .field{display:flex;align-items:center;gap:8px}
 .field label{font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-2);font-weight:600}
-input[type=date]{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:7px 9px;font-family:"IBM Plex Mono",monospace;font-size:14px;min-height:38px}
+input[type=date]{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:7px 9px;font-family:var(--mono);font-size:14px;min-height:38px}
 .who{margin-left:auto;display:flex;align-items:center;gap:7px;background:var(--ink);color:#fff;border:1px solid var(--ink);border-radius:99px;padding:6px 13px;min-height:38px;font-size:13px;font-weight:500}
-.who i{font-style:normal;font-family:"IBM Plex Mono",monospace;font-size:10px;color:#9fb3ab;letter-spacing:.1em;text-transform:uppercase}
+.who i{font-style:normal;font-family:var(--mono);font-size:10px;color:#b9b2ab;letter-spacing:.1em;text-transform:uppercase}
 
 .plan{background:var(--card);border:1px solid var(--line);border-radius:8px;margin:14px 0;overflow:hidden}
 .levels{display:flex;border-bottom:1px solid var(--line-2);overflow-x:auto;scrollbar-width:none}
@@ -45,32 +44,32 @@ input[type=date]{background:var(--card);border:1px solid var(--line);border-radi
 .levels button{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;border:0;background:none;padding:9px 6px;font-size:12.5px;font-weight:500;white-space:nowrap;border-bottom:2.5px solid transparent;color:var(--ink-2)}
 .levels button[aria-pressed=true]{color:var(--ink);border-bottom-color:var(--accent);font-weight:600}
 .levels button>span:first-child{max-width:100%;overflow:hidden;text-overflow:ellipsis}
-.levels .num{font-family:"IBM Plex Mono",monospace;font-size:10px;color:var(--ink-2)}
-.levels .sync{flex:0 0 auto;flex-direction:row;margin-left:auto;padding:0 12px;display:flex;align-items:center;gap:6px;font-family:"IBM Plex Mono",monospace;font-size:10.5px;color:var(--ink-2);white-space:nowrap;border:0;background:none}
+.levels .num{font-family:var(--mono);font-size:10px;color:var(--ink-2)}
+.levels .sync{flex:0 0 auto;flex-direction:row;margin-left:auto;padding:0 12px;display:flex;align-items:center;gap:6px;font-family:var(--mono);font-size:10.5px;color:var(--ink-2);white-space:nowrap;border:0;background:none}
 .dot{width:7px;height:7px;border-radius:50%;background:var(--line);flex:none}
-.dot.ok{background:var(--accent)}.dot.wait{background:var(--signal)}.dot.err{background:var(--alert)}
-svg.map{display:block;width:100%;height:auto;background:#f7f8f4}
+.levels .sync:has(.dot.err){color:var(--alert);font-weight:700}.dot.ok{background:var(--accent)}.dot.wait{background:var(--signal)}.dot.err{background:var(--alert)}
+svg.map{display:block;width:100%;height:auto;background:#fbf9f6}
 .zone rect{fill:var(--card);stroke:var(--line);stroke-width:1.5;transition:fill .2s}
 .zone{cursor:pointer}
-.zone .zc{font-family:"Barlow Condensed",sans-serif;font-weight:700;font-size:19px;fill:var(--ink);text-anchor:middle;dominant-baseline:middle}
-.zone .zn{font-family:"IBM Plex Mono",monospace;font-size:9px;fill:var(--ink-2);text-anchor:middle}
+.zone .zc{font-family:var(--sys);font-weight:700;font-size:19px;fill:var(--ink);text-anchor:middle;dominant-baseline:middle}
+.zone .zn{font-family:var(--mono);font-size:9px;fill:var(--ink-2);text-anchor:middle}
 .zone.todo rect{stroke-dasharray:4 3;stroke:var(--signal)}
 .zone.part rect{fill:var(--accent-soft)}
 .zone.full rect{fill:var(--accent);stroke:var(--accent)}
 .zone.full .zc,.zone.full .zn{fill:#fff}
-.zone.off rect{fill:#eef0ea;stroke:var(--line-2);stroke-dasharray:none}
-.zone.off .zc,.zone.off .zn{fill:#a9b0a9}
+.zone.off rect{fill:#f3efea;stroke:var(--line-2);stroke-dasharray:none}
+.zone.off .zc,.zone.off .zn{fill:#b3aca5}
 .zone.off{cursor:default}
 .zone.sel rect{stroke:var(--ink);stroke-width:3.5;stroke-dasharray:none}
 .zone:hover:not(.off) rect{stroke:var(--ink)}
 .zone rect.plain{fill:none!important}
 .zone text.ink{fill:var(--ink)!important}
 .zone rect.shelf{stroke:var(--line)!important;stroke-width:1!important;stroke-dasharray:none!important}
-.struct{fill:#dfe2da;stroke:var(--line-2);stroke-width:1}
-.lbl{font-family:"IBM Plex Mono",monospace;font-size:8.5px;fill:var(--ink-2);text-anchor:middle;letter-spacing:.06em}
-.lbl.sm{font-size:7.5px;fill:#8b948d}
+.struct{fill:#e6e1db;stroke:var(--line-2);stroke-width:1}
+.lbl{font-family:var(--mono);font-size:8.5px;fill:var(--ink-2);text-anchor:middle;letter-spacing:.06em}
+.lbl.sm{font-size:7.5px;fill:#948c85}
 .wallline{stroke:var(--ink);stroke-width:2;fill:none}
-.plan-foot{display:flex;align-items:center;gap:9px;padding:9px 12px;border-top:1px solid var(--line-2);font-family:"IBM Plex Mono",monospace;font-size:10.5px;color:var(--ink-2);flex-wrap:wrap}
+.plan-foot{display:flex;align-items:center;gap:9px;padding:9px 12px;border-top:1px solid var(--line-2);font-family:var(--mono);font-size:10.5px;color:var(--ink-2);flex-wrap:wrap}
 .key{display:flex;align-items:center;gap:5px}
 .sw{width:12px;height:12px;border-radius:2px;border:1.5px solid var(--line);flex:none}
 .sw.todo{border-style:dashed;border-color:var(--signal)}
@@ -83,12 +82,12 @@ svg.map{display:block;width:100%;height:auto;background:#f7f8f4}
 .plate{position:relative;background:var(--ink);color:#fff;border-radius:8px;margin:0 0 14px;padding:14px 18px}
 .plate::before,.plate::after{content:"";position:absolute;top:13px;width:9px;height:9px;border-radius:50%;background:var(--paper);opacity:.3}
 .plate::before{left:14px}.plate::after{right:14px}
-.plate .code{font-family:"Barlow Condensed",Impact,sans-serif;font-weight:700;font-size:clamp(34px,11vw,58px);line-height:.9;margin:2px 0 0}
-.plate .lib{font-size:13px;color:#b9c8c2;margin-top:6px}
-.plate .lvl{font-family:"IBM Plex Mono",monospace;font-size:10.5px;letter-spacing:.2em;text-transform:uppercase;color:#7f9990}
-.gauge{margin-top:12px;height:8px;border-radius:99px;background:#2b3b36;overflow:hidden}
+.plate .code{font-family:var(--sys);font-weight:700;font-size:clamp(34px,11vw,58px);line-height:.9;margin:2px 0 0}
+.plate .lib{font-size:13px;color:#cfc8c1;margin-top:6px}
+.plate .lvl{font-family:var(--mono);font-size:10.5px;letter-spacing:.2em;text-transform:uppercase;color:#9a928b}
+.gauge{margin-top:12px;height:8px;border-radius:99px;background:#3a3633;overflow:hidden}
 .gauge div{height:100%;background:var(--accent);width:0;transition:width .35s ease}
-.plate .tally{display:flex;justify-content:space-between;margin-top:8px;font-family:"IBM Plex Mono",monospace;font-size:12px;color:#b9c8c2}
+.plate .tally{display:flex;justify-content:space-between;margin-top:8px;font-family:var(--mono);font-size:12px;color:#cfc8c1}
 .plate .tally b{color:#fff;font-weight:600}
 
 .tools{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
@@ -105,31 +104,31 @@ svg.map{display:block;width:100%;height:auto;background:#f7f8f4}
 .row.moved{border-left-color:var(--alert)}
 .row .id{flex:1 1 180px;min-width:0}
 .row .name{font-weight:600;line-height:1.3}
-.row .meta{font-size:11.5px;color:var(--ink-2);margin-top:3px;font-family:"IBM Plex Mono",monospace}
+.row .meta{font-size:11.5px;color:var(--ink-2);margin-top:3px;font-family:var(--mono)}
 .row .meta em{font-style:normal;color:var(--signal)}
 .row .meta b{color:var(--alert);font-weight:600}
 .row .four{font-size:12px;color:var(--accent);margin-top:2px;font-weight:500}
 .fiche{height:44px;width:44px;border:1px solid var(--line);background:var(--paper);border-radius:var(--r);font-size:18px;line-height:1}
-.dlg .num{width:100%;border:1px solid var(--line);border-radius:var(--r);padding:10px;font-family:"IBM Plex Mono",monospace;font-size:18px}
-.dlg .facts{font-family:"IBM Plex Mono",monospace;font-size:11.5px;color:var(--ink-2);line-height:1.6;margin:0 0 6px}
+.dlg .num{width:100%;border:1px solid var(--line);border-radius:var(--r);padding:10px;font-family:var(--mono);font-size:18px}
+.dlg .facts{font-family:var(--mono);font-size:11.5px;color:var(--ink-2);line-height:1.6;margin:0 0 6px}
 .dlg .danger{background:var(--alert-soft);border-color:var(--alert);color:var(--alert)}
 .stepper{display:flex;align-items:center;gap:6px}
-.stepper button{width:44px;height:44px;border:1px solid var(--line);background:var(--paper);border-radius:var(--r);font-size:22px;line-height:1;font-family:"Barlow Condensed",sans-serif;display:grid;place-items:center}
+.stepper button{width:44px;height:44px;border:1px solid var(--line);background:var(--paper);border-radius:var(--r);font-size:22px;line-height:1;font-family:var(--sys);display:grid;place-items:center}
 .stepper button:active{background:var(--ink);color:#fff}
-.qty{width:72px;height:44px;text-align:center;border:1.5px solid var(--line);border-radius:var(--r);font-family:"IBM Plex Mono",monospace;font-size:19px;font-weight:600;background:var(--card)}
+.qty{width:72px;height:44px;text-align:center;border:1.5px solid var(--line);border-radius:var(--r);font-family:var(--mono);font-size:19px;font-weight:600;background:var(--card)}
 .qty:focus{border-color:var(--accent);outline:none;background:var(--accent-soft)}
-.zero,.flag{height:44px;padding:0 11px;border:1px solid var(--line);background:var(--paper);border-radius:var(--r);font-family:"IBM Plex Mono",monospace;font-size:12px}
+.zero,.flag{height:44px;padding:0 11px;border:1px solid var(--line);background:var(--paper);border-radius:var(--r);font-family:var(--mono);font-size:12px}
 .row.zeroed .zero{background:var(--ink);border-color:var(--ink);color:#fff}
 .flag{font-size:15px;line-height:1}
 .row.moved .flag{background:var(--alert);border-color:var(--alert);color:#fff}
-.total{flex:0 0 100%;font-family:"IBM Plex Mono",monospace;font-size:12px;color:var(--ink-2);border-top:1px dashed var(--line-2);padding-top:7px;display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
+.total{flex:0 0 100%;font-family:var(--mono);font-size:12px;color:var(--ink-2);border-top:1px dashed var(--line-2);padding-top:7px;display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
 .total b{color:var(--ink);font-weight:600}
 .total .mini{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .total .mini button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;font-size:12px;padding:7px 10px;min-height:36px;cursor:pointer}
 .total .mini button:hover{border-color:var(--accent);color:var(--accent)}
-.total .ref{display:block;font-size:11.5px;color:var(--ink-2);font-family:"IBM Plex Mono",monospace;margin-top:3px}
-.total .add{border:0;background:none;color:var(--accent);font-size:12px;font-family:"IBM Plex Mono",monospace;padding:4px 0;text-decoration:underline;text-underline-offset:3px}
-.loose{width:72px;height:44px;text-align:center;border:1px solid var(--line);border-radius:4px;font-family:"IBM Plex Mono",monospace;font-size:14px}
+.total .ref{display:block;font-size:11.5px;color:var(--ink-2);font-family:var(--mono);margin-top:3px}
+.total .add{border:0;background:none;color:var(--accent);font-size:12px;font-family:var(--mono);padding:4px 0;text-decoration:underline;text-underline-offset:3px}
+.loose{width:72px;height:44px;text-align:center;border:1px solid var(--line);border-radius:4px;font-family:var(--mono);font-size:14px}
 /* cibles tactiles >= 44 px (mains gantees, debout) */
 .zero,.flag{min-width:44px}.total .add{min-height:44px;padding:4px 0 4px 12px}
 .plan-foot .pill{min-height:44px;padding:5px 14px;font-size:12px}.who,input[type=date]{min-height:44px}
@@ -137,10 +136,10 @@ svg.map{display:block;width:100%;height:auto;background:#f7f8f4}
 
 .bottom{position:fixed;left:0;right:0;bottom:0;z-index:40;background:var(--ink);color:#fff;padding:10px var(--pad) calc(10px + env(safe-area-inset-bottom))}
 .bottom-in{max-width:860px;margin:0 auto;display:flex;align-items:center;gap:10px;position:relative}
-.bottom .stat{flex:1;min-width:0;font-family:"IBM Plex Mono",monospace;font-size:11.5px;color:#9fb3ab;line-height:1.35}
+.bottom .stat{flex:1;min-width:0;font-family:var(--mono);font-size:11.5px;color:#b9b2ab;line-height:1.35}
 .bottom .stat b{display:block;color:#fff;font-size:14px;font-weight:600}
-.act{border:1px solid #35463f;background:#1b2c27;color:#fff;border-radius:var(--r);min-height:44px;padding:0 14px;font-size:13px;font-weight:500;white-space:nowrap}
-.act.primary{background:var(--accent);border-color:var(--accent)}
+.act{border:1px solid #45403c;background:#2c2926;color:#fff;border-radius:var(--r);min-height:44px;padding:0 14px;font-size:13px;font-weight:500;white-space:nowrap}
+.act.primary{background:var(--rouge);border-color:var(--rouge)}
 .menu{position:absolute;right:0;bottom:52px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px;min-width:250px;padding:6px;box-shadow:0 10px 30px rgba(0,0,0,.22);display:none}
 .menu.on{display:block}
 .menu button{display:block;width:100%;text-align:left;border:0;background:none;padding:11px 12px;border-radius:5px;font-size:14px}
@@ -150,31 +149,35 @@ svg.map{display:block;width:100%;height:auto;background:#f7f8f4}
 dialog{border:1px solid var(--line);border-radius:10px;padding:0;max-width:min(480px,92vw);background:var(--card);color:var(--ink)}
 dialog::backdrop{background:rgba(18,33,29,.6)}
 .dlg{padding:18px}
-.dlg h2{font-family:"Barlow Condensed",sans-serif;font-size:24px;margin:0 0 4px;letter-spacing:.02em}
+.dlg h2{font-family:var(--sys);font-size:24px;margin:0 0 4px;letter-spacing:.02em}
 .dlg p{font-size:13px;color:var(--ink-2);margin:0 0 14px}
 .dlg label{display:block;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-2);font-weight:600;margin:12px 0 5px}
-.dlg input[type=text],.dlg input[type=url]{width:100%;border:1px solid var(--line);border-radius:var(--r);padding:10px;font-family:"IBM Plex Mono",monospace;font-size:12.5px}
+.dlg input[type=text],.dlg input[type=url]{width:100%;border:1px solid var(--line);border-radius:var(--r);padding:10px;font-family:var(--mono);font-size:12.5px}
 .dlg .cb{display:flex;align-items:center;gap:9px;margin-top:14px;font-size:13.5px}
 .dlg .cb input{width:20px;height:20px}
 .dlg .actions{display:flex;gap:8px;margin-top:18px;flex-wrap:wrap}
 .dlg .actions button{min-height:42px;padding:0 15px;border-radius:var(--r);border:1px solid var(--line);background:var(--paper);font-size:13.5px}
-.dlg .actions .go{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:500}
-.dlg .status{font-family:"IBM Plex Mono",monospace;font-size:11.5px;margin-top:12px;color:var(--ink-2)}
+.dlg .actions .go{background:var(--rouge);border-color:var(--rouge);color:#fff;font-weight:500}
+.dlg .status{font-family:var(--mono);font-size:11.5px;margin-top:12px;color:var(--ink-2)}
 .choices{display:flex;flex-direction:column;gap:8px}
 .choices button{display:flex;align-items:baseline;justify-content:space-between;gap:10px;width:100%;text-align:left;border:1px solid var(--line);background:var(--paper);border-radius:var(--r);padding:14px;font-size:16px;font-weight:500;min-height:52px}
-.choices button span{font-family:"IBM Plex Mono",monospace;font-size:11px;color:var(--ink-2);font-weight:400}
+.choices button span{font-family:var(--mono);font-size:11px;color:var(--ink-2);font-weight:400}
 .choices button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
-.choices button[aria-pressed=true] span{color:#9fb3ab}
+.choices button[aria-pressed=true] span{color:#b9b2ab}
 .zgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:8px}
-.zgrid button{border:1px solid var(--line);background:var(--paper);border-radius:var(--r);min-height:54px;font-family:"Barlow Condensed",sans-serif;font-size:20px;font-weight:700}
+.zgrid button{border:1px solid var(--line);background:var(--paper);border-radius:var(--r);min-height:54px;font-family:var(--sys);font-size:20px;font-weight:700}
 .zgrid button.att{border-color:var(--accent);color:var(--accent)}
 .zgrid button[aria-pressed=true]{background:var(--alert);border-color:var(--alert);color:#fff}
-.toast{position:fixed;left:50%;transform:translateX(-50%) translateY(14px);bottom:82px;background:var(--ink);color:#fff;border:1px solid #35463f;border-radius:var(--r);padding:10px 16px;font-size:13px;z-index:60;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;max-width:88vw;text-align:center}
+.toast{position:fixed;left:50%;transform:translateX(-50%) translateY(14px);bottom:82px;background:var(--ink);color:#fff;border:1px solid #45403c;border-radius:var(--r);padding:10px 16px;font-size:13px;z-index:60;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;max-width:88vw;text-align:center}
 .toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
-.foot{font-size:11.5px;color:var(--ink-2);margin:18px 0 4px;font-family:"IBM Plex Mono",monospace}
-.foot button{border:0;background:none;color:var(--ink-2);text-decoration:underline;text-underline-offset:3px;font-size:11.5px;font-family:inherit;padding:0}
+.foot{font-size:11.5px;color:var(--ink-2);margin:18px 0 4px;font-family:var(--mono)}
+.danger{margin:40px 0 8px;padding-top:18px;border-top:1px dashed var(--line);display:flex;justify-content:center}
+.danger button{min-height:44px;padding:0 20px;border-radius:var(--r);border:2px solid var(--alert);background:var(--alert);color:#fff;font-family:var(--sys);font-size:15px;font-weight:600;cursor:pointer}
+.alerte-sync{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 14px;padding:12px 14px;border:2px solid var(--alert);border-radius:var(--r);background:var(--alert-soft);color:var(--alert)}
+.alerte-sync div{flex:1 1 220px;min-width:0}.alerte-sync b{display:block;font-size:15px}.alerte-sync span{display:block;font-size:13px;color:var(--ink)}
+.alerte-sync button{min-height:44px;padding:0 18px;border-radius:var(--r);border:0;background:var(--alert);color:#fff;font-family:var(--sys);font-size:15px;font-weight:600;cursor:pointer}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
-@media print{.stickyhead,.bottom,.tools,.foot,.levels{display:none}.row{break-inside:avoid}}
+@media print{.stickyhead,.bottom,.tools,.foot,.danger,.alerte-sync,.levels{display:none}.row{break-inside:avoid}}
 
 /* ---------- écran Bilan ---------- */
 #bl[hidden]{display:none}
@@ -182,14 +185,14 @@ body.bl-on main.wrap,body.bl-on .bottom{display:none}
 body.bl-on{padding-bottom:0}
 .bl-in{max-width:1100px;margin:0 auto;padding:14px var(--pad) 48px;display:grid;gap:16px}
 .bl-tabs{display:flex;gap:4px;flex-wrap:wrap}
-.bl-tabs button{border:1px solid var(--line);background:transparent;border-radius:99px;padding:6px 13px;font:600 14px "Barlow Condensed",sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2)}
+.bl-tabs button{border:1px solid var(--line);background:transparent;border-radius:99px;padding:6px 13px;font:600 14px var(--sys);letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2)}
 .bl-tabs button[aria-selected=true]{background:var(--ink);border-color:var(--ink);color:#fff}
 .bl-etat{font-size:13px;color:var(--ink-2)}
 .bl-etat.bad{color:var(--alert)}
-.bl-h2{font:700 19px "Barlow Condensed",sans-serif;letter-spacing:.06em;text-transform:uppercase;margin:0 0 8px;color:var(--accent)}
+.bl-h2{font:700 19px var(--sys);letter-spacing:.06em;text-transform:uppercase;margin:0 0 8px;color:var(--accent)}
 .bl-kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
 .bl-kpi{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:11px 13px;display:grid;gap:1px;align-content:start}
-.bl-kpi b{font:600 24px/1.15 "IBM Plex Mono",monospace;font-variant-numeric:tabular-nums}
+.bl-kpi b{font:600 24px/1.15 var(--mono);font-variant-numeric:tabular-nums}
 .bl-kpi span{font-size:12.5px;color:var(--ink-2)}
 .bl-kpi small{font-size:11.5px;color:var(--ink-2)}
 .bl-kpi.warn b{color:var(--signal)} .bl-kpi.bad b{color:var(--alert)} .bl-kpi.info b{color:var(--accent)}
@@ -199,7 +202,7 @@ body.bl-on{padding-bottom:0}
 .bl-t{border-collapse:collapse;width:100%;font-size:13.5px}
 .bl-t th{text-align:left;font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-2);font-weight:600;padding:6px 7px;border-bottom:1px solid var(--line);white-space:nowrap}
 .bl-t td{padding:6px 7px;border-bottom:1px solid var(--line-2);vertical-align:top}
-.bl-t .n{text-align:right;font-family:"IBM Plex Mono",monospace;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bl-t .n{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
 .bl-t tr.tot td{font-weight:600;border-bottom:0}
 .bl-vide{color:var(--ink-2);font-style:italic}
 .bl-chip{display:inline-block;font-size:11px;font-weight:600;padding:1px 7px;border-radius:99px;white-space:nowrap}
@@ -212,11 +215,11 @@ body.bl-on{padding-bottom:0}
 .bl-tools input{flex:1 1 220px;min-width:0}
 .bl-row{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
 .bl-row label{display:flex;gap:6px;align-items:center;font-size:14px}
-.bl-btn{background:var(--accent);color:#fff;border:1px solid var(--accent);border-radius:var(--r);padding:9px 16px;font-weight:600}
+.bl-btn{background:var(--rouge);color:#fff;border:1px solid var(--rouge);border-radius:var(--r);padding:9px 16px;font-weight:600}
 .bl-btn.ghost{background:transparent;color:var(--accent)}
 .bl-btn[disabled]{opacity:.5;cursor:not-allowed}
 .bl-steps{margin:0;padding-left:1.2em;display:grid;gap:3px;font-size:14px}
-#bl-csv{width:100%;min-height:150px;font:12px/1.4 "IBM Plex Mono",monospace;background:var(--paper);border:1px solid var(--line);border-radius:var(--r);padding:8px}
+#bl-csv{width:100%;min-height:150px;font:12px/1.4 var(--mono);background:var(--paper);border:1px solid var(--line);border-radius:var(--r);padding:8px}
 .bl-t button.bl-lien{border:0;background:none;color:var(--accent);font-weight:600;text-decoration:underline;text-underline-offset:3px;padding:0}
 .bl-t tr.sel td{background:var(--accent-soft)}
 .bl-banner{background:var(--accent-soft);border:1px solid var(--accent);border-radius:var(--r);padding:10px 13px;font-size:14px}
@@ -231,7 +234,7 @@ body.bl-on{padding-bottom:0}
   <div class="field"><label for="d">Date</label><input type="date" id="d"></div>
   <button class="who" id="bl-open" style="margin-left:auto;background:transparent;color:var(--ink)"><i style="color:var(--ink-2)">Voir</i><span id="bl-open-l">Bilan</span></button>
   <button class="who" id="who" style="margin-left:0"><i>Service</i><span id="who-l">—</span></button>
-  <button class="who" id="op-btn" style="margin-left:0;background:var(--accent);border-color:var(--accent)"><i style="color:#cfe6dd">Opérateur</i><span id="op-l">—</span></button>
+  <button class="who" id="op-btn" style="margin-left:0;background:var(--rouge);border-color:var(--rouge)"><i style="color:#fde3e5">Opérateur</i><span id="op-l">—</span></button>
 </div></div>
 
 <main class="wrap">
@@ -259,6 +262,8 @@ body.bl-on{padding-bottom:0}
       <select id="zsel" style="width:100%;margin-top:4px;min-height:44px;font-size:15px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)"></select></label>
   </section>
 
+  <div class="alerte-sync" id="alerte-sync" role="alert" hidden><div><b>Synchro en échec (données conservées)</b><span>Le comptage est gardé sur cet appareil et repart seul dès que le réseau revient.</span></div><button id="reessayer">Réessayer</button></div>
+
   <div class="tools">
     <div class="search"><span aria-hidden="true" style="opacity:.45">⌕</span><input id="q" type="search" placeholder="Ex. : gobelet colis 1000, gant hygiène, moule zone D…" autocomplete="off"></div>
     <select id="csel" aria-label="Catégorie" style="min-height:44px;font-size:14px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);max-width:100%"></select>
@@ -269,7 +274,8 @@ body.bl-on{padding-bottom:0}
   </div>
 
   <div class="list" id="list"></div>
-  <p class="foot">Saisie enregistrée automatiquement par date. <button id="reset">Vider le comptage du jour</button></p>
+  <p class="foot">Saisie enregistrée automatiquement par date.</p>
+  <div class="danger"><button id="reset">Vider le comptage du jour…</button></div>
 </main>
 
 <section id="bl" hidden><div class="bl-in">
@@ -349,7 +355,7 @@ body.bl-on{padding-bottom:0}
 <div class="bottom"><div class="bottom-in">
   <div class="stat"><b id="b-main">0 / 0 produits comptés</b><span id="b-sub">—</span></div>
   <button class="act" id="more">Exporter ▾</button>
-  <button class="act primary" id="push">Valider</button>
+  <button class="act primary" id="push">Envoyer</button>
   <div class="menu" id="menu">
     <button data-m="copy">Copier pour Google Sheets</button>
     <button data-m="csv">Télécharger le CSV</button>
@@ -743,6 +749,7 @@ function renderPlan(){
     const done = l.zones.reduce((s,c) => s + progress(c).done, 0);
     return `<button data-l="${l.id}" aria-pressed="${l.id===level}"><span>${l.short && innerWidth < 600 ? l.short : l.label}</span><span class="num">${done}/${tot}</span></button>`;
   }).join("") + `<button class="sync" id="syncbtn"><i class="dot ${sync.status==="ok"?"ok":(sync.status==="wait"||sync.status==="blind")?"wait":sync.status==="err"?"err":""}"></i>${syncLabel()}</button>`;
+  $("#alerte-sync").hidden = sync.status !== "err";
   const L = LEVELS.find(l => l.id === level);
   $("#map").innerHTML = level === "E" ? planReserve() : level === "F" ? planF() : planEtage(L.zones, level === "RDC");
   $("#allzones").setAttribute("aria-pressed", !sector);
@@ -752,7 +759,7 @@ function renderPlan(){
 function syncLabel(){
   if (!cfg.url) return "Sheets non relié";
   if (sync.status === "wait") return "envoi…";
-  if (sync.status === "err") return aEnvoyer ? "à renvoyer" : "échec envoi";
+  if (sync.status === "err") return "Synchro en échec (données conservées)";
   if (sync.status === "blind") return "envoyé " + sync.at + " (sans accusé)";
   if (sync.status === "ok") return "envoyé " + sync.at;
   return cat.source === "sheets" ? "produits à jour " + cat.at : "Sheets relié";
@@ -852,7 +859,7 @@ function render(){
   const list = visible();
   let dernierCt = null;
   $("#list").innerHTML = list.length ? list.map(p => {
-    const entete = p.ct !== dernierCt ? (dernierCt = p.ct, `<h3 class="cat-h" style="margin:14px 2px 2px;font:600 13px 'IBM Plex Mono',monospace;color:var(--ink-2);text-transform:uppercase;letter-spacing:.04em">${p.ct} <span style="font-weight:400">· ${list.filter(x => x.ct === p.ct).length}</span></h3>`) : "";
+    const entete = p.ct !== dernierCt ? (dernierCt = p.ct, `<h3 class="cat-h" style="margin:14px 2px 2px;font:600 13px var(--mono);color:var(--ink-2);text-transform:uppercase;letter-spacing:.04em">${p.ct} <span style="font-weight:400">· ${list.filter(x => x.ct === p.ct).length}</span></h3>`) : "";
     const r = rec(p.k), t = totalUnits(p), hors = r.e && r.e !== p.z1 && r.e !== p.z2;
     const cls = hors ? "moved" : (r.z ? "zeroed" : (isCounted(p.k) ? "counted" : ""));
     const alt = [p.z1, p.z2].filter(x => x && x !== sector)[0];
@@ -1014,8 +1021,11 @@ $("#q").addEventListener("input", e => { query = e.target.value; render(); });
 $("#tout").addEventListener("click", e => { toutAfficher = !toutAfficher; e.currentTarget.setAttribute("aria-pressed", toutAfficher); render(); });
 $("#only").addEventListener("click", e => { onlyTodo = !onlyTodo; e.currentTarget.setAttribute("aria-pressed", onlyTodo); render(); });
 dateEl.addEventListener("change", load);
+$("#reessayer").addEventListener("click", () => { if (cfg.url) push(true); });
 $("#reset").addEventListener("click", () => {
-  if (!confirm("Vider tout le comptage du " + frDate() + " ?")) return;
+  const n = Object.keys(state).length;
+  if (!n) return toast("Rien à vider pour le " + frDate());
+  if (!confirm("Vider le comptage du " + frDate() + " ?\n\n" + n + " produit(s) déjà comptés seront effacés de cet appareil.\nCette action est définitive.")) return;
   state = {}; save(); render(); toast("Comptage vidé");
 });
 
@@ -1245,8 +1255,8 @@ async function annoncer(corps){
 async function push(silent){
   if (!cfg.url) { if (!silent) openCfg(); return; }
   // Sauvegarde continue : en cours d'inventaire, on enregistre sans attendre l'opérateur
-  // (la ligne part avec le service). Seul « Valider » le réclame.
-  if (!operateur && !silent){ openOp(); toast("Indiquez l'opérateur avant de valider"); return; }
+  // (la ligne part avec le service). Seul « Envoyer » le réclame.
+  if (!operateur && !silent){ openOp(); toast("Indiquez l'opérateur avant d'envoyer"); return; }
   const r = rows(true);
   if (!r.length){ aEnvoyer = false; if (!silent) toast("Rien à envoyer pour l'instant"); return; }
   sync.status = "wait"; renderPlan();
@@ -1261,7 +1271,7 @@ async function push(silent){
     const b = $("#push");
     if (res.mode === "ok" && res.data.ok){
       b.textContent = "✓ " + r.length + " enregistrées"; b.style.backgroundColor = "#2e7d32";
-      setTimeout(() => { b.textContent = "Valider"; b.style.backgroundColor = ""; }, 3000);
+      setTimeout(() => { b.textContent = "Envoyer"; b.style.backgroundColor = ""; }, 3000);
     }
 
     if (res.mode === "ok"){
@@ -1282,6 +1292,7 @@ async function push(silent){
   } catch (err) {
     sync.status = "err"; sync.msg = "envoi en attente";
     aEnvoyer = true;
+    if (!push.signale && navigator.onLine !== false){ push.signale = 1; try { window.top.SavaryTuto?.signaler("Inventaire consommables (classeur) : synchro en échec (" + err.message + "), comptage gardé sur l'appareil"); } catch (e) {} }
     if (!silent) toast("Envoi impossible : " + err.message + " — le comptage est gardé, il repartira tout seul");
   }
   render();
@@ -1301,7 +1312,7 @@ window.addEventListener("pagehide", () => { if (cfg.url && aEnvoyer) push(true);
 /* ---------- écran Bilan ----------
    Le même calcul que l'onglet Bilan du classeur (recalculer_ dans le script),
    fait ici sur les produits de l'app, l'historique des comptages du classeur et
-   la saisie de la date affichée, envoyée ou non. « Valider » l'ouvre rempli. */
+   la saisie de la date affichée, envoyée ou non. « Envoyer » l'ouvre rempli. */
 /* code HH → [libellé HH, unité de base, reconfiguré le 22/10, unité HH encore un colis, conditionnements d'achat] */
 const HHMAP = {"627233":["Bol rond kraft 750ml 150x60mm","Unité",0,0,[]],"0775":["Boîte triangle kraft","Unité",0,0,[]],"15303":["Couvercle Ramequin pulpe blanc 30CC","Unité",0,0,[]],"631852":["Ramequin pulpe blanc 30CC","Unité",0,0,[]],"COCA16":["CORNIERE 160","Unité",0,0,[]],"FABCA0320IMP":["D20 IMPRIME","Unité",0,0,[]],"FEMNT20T":["Film étirable 270x0,45","Unité",0,0,[]],"0538":["Fond Carton LX1708RKB 2 parts","Fond Carton LX1710KBT 2 parts",0,0,[]],"0536":["Fond Carton LX995CKBC1FPR 1 part","Fond Carton LX995CKBC1FPR  1 part",0,0,[]],"FABCA0356":["GALLIA A13 IMPRIME","Unité",0,0,[]],"GALLIAA12":["A12","Unité",0,0,[]],"176146":["HOUSSE ECHELLE GM77X37.5X190 LOT X25","Unité",1,0,["Lot de 25"]],"indivboitetri":["Packaging individuel triangulaire (500unités)","Carton de 500 boites",0,0,["Carton de 500 boites"]],"0743":["Papier.CUISSON 340x170 BLANC intercalaire","Papier.CUISSON 340x170 BLANC intercalaire",0,0,[]],"14477":["Poches jetable","Unité",0,0,[]],"249083":["SAC CROISSANT 103 K BRUN NUAGE X1000","Unité",0,0,[]],"SCBALLAB-U":["75 Balluchons \" Chevrons \"","75 Balluchons \" Chevrons \"",0,0,[]],"SCBPC-U":["Sachet à baguette","Unité",0,0,[]],"0776":["Tabliers blancs","Unité",0,0,[]],"PAPEASY06":["Bobine papier calage","Unité",0,0,[]],"645393":["COUV GOBELET 20/30CL PULPE BLC","Unité",0,0,[]],"GALLIAA10":["Carton A10","Unité",0,0,[]],"642273":["GOBELET CARTON BRUN 24CL DIAM 80MM H 92MM COLIS DE 1000","Unité",0,0,[]],"BP18X8":["Boîte pâtissière 18x8","Unité",0,0,[]],"D89H37":["Moule Nordia 2 pers (1400 pcs)","Unité",0,0,[]],"627906":["BOUTEIL.PET RONDE TRANSP 0,25L  x440 unités / colis","Unité",1,0,["Colis de 440"]],"636821":["Papier ingraissable brun 25x33cm","Unité",0,0,[]],"606495":["SAC FD/CAISSE SOUFFLET PEHD 12μ 750+200/200X650MM COLIS DE 500 EN LIASSE","Unité",0,0,[]],"635497":["SAC KRAFT BRUN POIGNEES PLATES 260X200X280 MM","Unité",0,0,[]],"612052":["Sac traiteur blanc36,5 x 32 x 33","Unité",0,0,[]],"0537":["Couvercle APET DS09H65 1 part","Couvercle APET DS09H65 1 part",0,0,[]],"0539":["Couvercle APET DS1710H65 2 parts","Couvercle APET DS1710H60 2 parts",0,0,[]],"BBRTNCK3":["Moule baronnet","Unité",0,0,[]],"D233H35":["Moule Nordia 12 pers (180/carton)","Unité",0,0,[]],"D170H":["Moule Nordia 6 pers (720/carton)","Unité",0,0,[]],"BO145NCK6":["Moule octo 145","Unité",0,0,[]],"BO110NCK6":["Moule octopuce 110","Unité",0,0,[]],"0500":["Moules PIE ronds GOLDEN diamètre 85 x 32 mm ht (Diamètre du haut 106 mm)","Unité",0,0,[]],"0499":["Papier sulfurisé siliconé 41gr 2 faces 60 x 40cm - Ramette de 500 feuilles molto/crokus","Unité",1,0,["Ramette de 500"]],"0440":["TPH 106 H 32 GOLDEN (réf. S00107)","Unité",0,0,[]],"0691":["TPH 80 H 34 GOLDEN (réf. S00080)","Unité",0,0,[]],"0687":["BP18X8 - Boîte pâtissière logoté 18x8","Unité",0,0,[]],"grandeboite":["BP18X8 - Boîte pâtissière logoté 29x8","Unité",0,0,[]],"252171":["GOBELET 10/12CL BRUN 100X20","Unité",0,0,[]],"252172":["GOBELET 24CL BRUN 50x20","Unité",0,0,[]],"21568 - BX0011H0450FI":["Film 2x450 (machine)","Unité",0,0,[]],"21566 - BX0011H0250FI":["Film 2x250 (machine)","Unité",0,0,[]],"0295":["Moule bois individuel cocotte 150 ML","Unité",0,0,["Colis 360 unités"]],"BP23X8":["BOITE PATISSIERE LEBHAR 23X8 (SAVARY)","Unité",0,0,[]],"41213":["Etiquette 100x150","Unité",0,0,[]],"43390":["Etiquette 70 x 80 mm","Unité",0,0,[]],"41212":["Etiquette 70x40","Unité",0,0,[]],"SD1812":["Plaque or focaccia 150gr 12x18cm","Unité",0,0,["Plaque 200 unites"]],"ROOR1F18":["ROND SIMPLE FACE 18CM OR/NOIR - PQT 100","Unité",0,0,[]],"ROOR1F22":["ROND SIMPLE FACE 22CM OR/NOIR - PQT 100","Unité",0,0,[]],"ROOR1F26":["ROND SIMPLE FACE 26CM OR/NOIR - PQT 100","Unité",0,0,[]],"0418":["Ruban adhésif DOUCETTYS","Unité",0,0,[]],"0417":["Ruban adhésif SAVARY","Unité",0,0,[]],"987330":["Blouse de travail PLP 40g/m² boutons pression blanc taille XL Paredes","Unité",0,0,[]],"013984":["Brosse à cuve fibres dures alimentaire PLP 20,5cm bleu Vikan","Unité",0,0,[]],"182915":["Cache barbe","Unité",0,0,[]],"132960":["Charlotte blanche à clip accordéon Ø 48cm Non tissé 10X100 - Ct. 1000","Unité",0,0,[]],"979605":["Combinaison de travail (Colis de 25)","Unité",0,0,[]],"289091":["DETERG DESINF CIBA BIONYM 21KG","Unité",0,0,[]],"160562":["Décapant four Ecocert Paredes Ciba Dkap bidon de 5L","Unité",0,1,[]],"255506":["Détartrant cuisine Ecocert Paredes Ciba Dkal bidon de 5L (colis de 2 bidons)","Unité",1,0,["Colis de 2 bidons"]],"010441":["Eponge inox double face Tampel (lot de 5)","Unité",1,0,["Lot de 5"]],"123009":["Eponge spirale Inox 60g - Sachet de 10","Unité",0,0,[]],"410343":["Essuyage dévidage central Paredes blanc 450 formats 18,2 x 30 cm Ecolabel  ( colis de 6)","Unité",1,0,["Colis de 6 bobines"]],"706588":["Gant à usage unique nitrile Paredes Ecofeeds bleu lavande non poudré taille L(6/7) (colis de 10 boites de 200)","Unité",1,0,["Colis de 2000"]],"706568":["Gant à usage unique nitrile Paredes Ecofeeds bleu lavande non poudré taille S(Colis de 10 boites de 200)","Unité",1,0,["Colis de 2000"]],"706598":["Gant à usage unique nitrile Paredes Ecofeeds bleu lavande non poudré taille XL (6/7) (colis de 10 boites de 200)","Unité",1,0,["Colis de 2000"]],"706589":["Gant à usage unique nitrile Paredes Ecofeeds noir non poudré taille L (8/9)","Unité",0,0,[]],"0791":["Gant nitrile Paredes Ecofeeds noir non poudré taille S (8/9)","Unité",0,0,[]],"706578":["Gant à usage unique nitrile PROP Ecofeeds bleu lavande non poudré M (colis de 10 boites de 200)","Unité",1,0,["Colis de 2000"]],"2317161":["GHA Gel hydroalcoolique DAILYK PREMIUM Flacon pompe 500ml","Unité",0,0,[]],"999065":["Kit visiteur (1 blouse, 1 charlotte, 1 masque, 1 paire de surchaussures) Hopen Taille Unique (lot de 100)","Kit visiteur (1 blouse, 1 charlotte, 1 masque, 1 paire de surchaussures) Hopen Taille Unique",0,1,["Kit visiteur (1 blouse, 1 charlotte, 1 masque, 1 paire de surchaussures) Hopen Taille Unique"]],"123144":["LAVETTE AJOURÉE Non tissée ajourée 35x50cm - Sachet de 25","Unité",0,0,[]],"939241":["Lingettes désinfectantes mains et surfaces Laboratoire Garcin Acti'septyl DSR  (Colis de 12 boites de 120)","Unité",0,0,[]],"010378":["Liquide vaisselle plonge manuelle citron Paredes Access flacon de 1L","Unité",0,1,[]],"266140":["Lotion désinfectante Paredes Medi Asept recharge de 1400ml (Colis de 4 recharges de 1400ml)","Unité",1,0,["Colis de 4"]],"015500":["Manche alimentaire PLP 145cm bleu Maine Brosserie (1)","Unité",0,0,[]],"928971":["Masque médical type II ( 1 boite de 60)","Unité",1,0,["Boîte de 60"]],"926979":["Mocassin de sécurité Bicap Cassini S3 SRC noir pointure 39 (1 paire)","Unité",0,0,[]],"011490":["Nettoyant vitres IJN pulvérisateur de 750ml (Colis de 12 pulvérisateurs)","Unité",1,0,["Colis de 12"]],"105213":["Papier toilette rouleau géant Jumbo blanc 380m 8,3 x 17,5 cm Ecolabel Paredes (colis de 6 rouleaux)","Unité",1,0,["Colis de 6 rouleaux"]],"014111":["Pastilles Chlorées (1 colis de 25kg)","Unité",0,0,[]],"022250":["RACLETTE SOL MOUSS 60CM BLEU (1)","Unité",0,0,[]],"893200":["Sac Poubelle 30L","Unité",0,0,[]],"949514":["Surchaussure anti-glisse Tiger grip avec embout aluminium/titane caoutchouc noir taille L (41/44)","Unité",0,0,[]],"949513":["Surchaussure anti-glisse Tiger grip avec embout aluminium/titane caoutchouc noir taille M (37/40)","Unité",0,0,[]],"949512":["Surchaussure anti-glisse Tiger grip avec embout aluminium/titane caoutchouc noir taille S (34/36)","Unité",0,0,[]],"015173":["Tablette linge désinfectante Paredes Neli Desitabs seau de 125x25g","Unité",1,0,["Seau de 125"]],"116457":["BOMBE A GRAISSE 600MLGRAISS VIT","Unité",0,0,[]],"D58H38":["Moule Nordia 1 pers (2520u)","Unité",0,0,[]],"\"BMRQNCK6 B0002291\"":["Moule marquis","Unité",0,0,[]],"PTR500001000PK5 B0002193":["Moule pani-tourte - H 5 cm - Ø 16cm","Unité",0,0,[]],"0735":["PTR500001000PK5 B0004447 - Moule pani-tourte - H 5 cm - Ø 16cm atelier papille","Unité",0,0,[]],"PTR500010000PK5":["Moule pani-tourte - H 5 cm - Ø 20cm","Unité",0,0,[]],"PTR500100000PK5 B0002193":["Moule pani-tourte - H 5cm - Ø 24cm","Unité",0,0,[]],"640076":["Porte gobelet","Unité",0,0,[]],"0454":["BOITE PATISSIERE LEBHAR 18X18X5 (SAVARY)","Unité",0,0,[]],"010481":["Nettoyant vaisselle machine eau dure Ecolabel Paredes Lava Rinse HW bidon de 5L (Colis de 2 bidon)","Unité",1,0,["Colis de 2 bidons"]],"512560":["DISTRIB STYLE TOILET ROLL","Unité",0,0,[]],"051058":["Nettoyant vitres Ecolabel Paredes GLASS CLEAN pulvérisateur de 750ml","Unité",0,0,[]],"BO1900-C + CO1900-C B4":["Moule alu rectangle 19 CC260x190x56,5","Unité",0,0,[]],"612001":["Cagette en carton 560 x 420 x 100","Unité",0,0,[]],"628733":["Ruban adhésif","Unité",0,0,[]],"641339":["Papier mousseline brune alimentaire (usine 16) 37,5 x 50 cm","Kilogramme",0,0,[]],"0215":["Moule tom pouce","Unité",0,0,[]],"PTR350001000SK5 STND":["Moule pani-tourte - H 3,5 cm - Ø 16cm","Unité",0,0,[]],"CPBRTS":["Papier plissé baronnet","Unité",0,0,[]],"0225":["Papier plissé petit prince","Unité",0,0,[]],"38808":["Boite + couv 15cm","Unité",0,0,[]],"118584":["Moule alu rectangle 232x108x60","Unité",0,0,[]],"249043":["Sac croissant 106K","Unité",0,0,[]],"172315":["Plaque or 15x20cm","Unité",0,0,[]],"246535":["Sac paton pehd","Unité",0,0,[]],"235385":["Sac kraft 320/215*240","Unité",0,0,[]],"227692":["Carton Chrono - A12","Unité",0,0,[]],"227911":["Intercalaire","Unité",0,0,[]],"228087":["Carton Paris personnalisé - C51","Unité",0,0,[]],"229451":["Carton Frichti - F28","Unité",0,0,[]],"230458":["Carton Doucettys N12 - G30","Unité",0,0,[]],"230494":["Carton Doucettys N1 + N2 - H40","Unité",0,0,[]],"ROORNOIR18":["Rond or 18cm","Unité",0,0,[]],"ROORNOIR22":["Rond or 22cm","Unité",0,0,[]],"ROORNOIR26":["Rond or 26cm","Unité",0,0,[]],"PART_CAKE_C":["Boîtes à part","Unité",0,0,[]],"PAP/TIGER":["Papier de calage","Unité",0,0,[]],"631854":["Couvercle blanc65 x H 10mm","Unité",0,0,[]],"631853":["Ramequin pulpe blanc 60CC (ramequin sauce usine 16)","Unité",0,0,[]],"627235":["Couvercle transparrent bol 150x60mm","Unité",0,0,[]],"11914":["Toile de suisson aereee 59,5x39,5","Unité",0,0,[]],"240690":["FILM ETIRABLE B DIST GLISSIERE 300 X0.45","Unité",0,0,[]],"15579":["Languette carrée 8cm (carton de 200 poièces)","Unité",0,0,[]],"0296":["Moule pani-tourte - H 3,5 cm - Ø 20cm","Unité",0,0,[]],"lotsachets":["Lot de sachets de pains","Lot de 30 sachets",0,0,["Lot de 30 sachets"]],"moyenneboite":["Moyenne boite Savary (50unités)","Lot de 50 boites",0,0,["Lot de 50 boites"]],"petiteboite":["Petite boite Savary (50 unités)","Lot de 50 boites",0,0,["Lot de 50 boites"]],"256035":["Désinfectant sans rinçage PROP Medi- PROP DSR pulvérisateur de 750m (colis de 6)","Unité",1,0,["Colis de 6"]],"289092":["Détergent désinfectant Paredes Expert  Ciba Bionym bidon de 5L (Colis de 4 bidons)","Unité",1,0,["Colis de 4 bidons"]],"403975":["Lavette non tissée H'Easy 80g/m² 50 x 35 cm (Colis de 6 sachets de 25)","Unité",1,0,["Colis de 150"]],"121902":["Papier Toilette","Unité",0,0,[]],"255012":["Détergent alcalin fort automoussant PROP  bidon de 27kg","Unité",0,0,[]],"10460":["Spirale inox 60g Spontex","Unité",0,0,[]],"935049":["Surchaussure (sachet de 100)","Unité",0,0,[]],"256036":["Désinfectant sans rinçage PROP Medi-PROP DSR  bidon de 5L","Unité",0,0,[]],"255538":["Nettoyant Stockmeier Rc Truck Wash bidon de 21kg","Unité",0,0,[]],"255868":["Détergent dégraissant détartrant désinfectant  Ecocert Paredes Ciba Desirease bidon de 5L","Unité",0,0,[]],"009036":["Gel WC javel désinfectant Orlav Fresh oxygen  flacon de 750ml","Unité",0,0,[]],"012970":["Brosse à ongles fibres dures alimentaire PLP  13cm bleu Vikan","Unité",0,0,[]],"012546":["Balai lave-pont fibres dures alimentaire PLP  22,5cm bleu Vikan","Unité",0,0,[]],"233558":["Détergent neutre Ecolabel Hygiène & Nature Solspro  V Fruits Exotiques dose 20ml","Unité",0,0,[]],"022274":["Raclette mousse pivotante PLP 40cm bleu Vikan","Unité",0,0,[]],"614712":["Tablier PE Paredes blanc 25 µm gaufré 75x135 cm  taille M+ (Colis de 10 sachets de 100)","Unité",0,0,[]],"124138":["SP 150L noir BD 65μ - Ct. de 100 Sacs","Unité",0,0,[]],"115520":["COMPLETIN PLAST SEAU 4K COMPLET","Unité",0,0,[]],"0353":["Gant Taille M","Unité",0,0,[]],"0355":["Gant Taille XL","Gant Taille XL",0,0,[]],"129191":["Brosse à ongles double face 8cm","Unité",0,0,[]],"124030":["Pastille de sel pour Adoucisseur 25kg","Unité",0,0,[]],"GALIAA13":["Carton A13","A13 (As2pack) 1 u",0,0,[]],"35861 PP":["Etiquette 57x32 PP","Unité",0,0,[]],"FABCAD20":["Carton D20","D20 (As2pack) 1 u",0,0,[]],"132805":["GHA Gel hydroalcoolique DAILYK PREMIUM - Bidon 5L","Unité",0,0,[]],"123864":["Dosettes 20ml détergent surodorant bactéricide 3D JEDOR - Ct de 250","Unité",0,0,[]],"232127":["PLONGY'LAV Liquide vaisselle manuel citron DAILYK START - Bidon 1L","Unité",0,0,[]],"133043":["Eponge récurante double face TOP INOX - lot de 5","Unité",0,0,[]],"132664":["Gant nitrile bleu non-poudré EN 455-2 (S à XL) - Boite de 100","Unité",0,0,[]],"232822":["MULTI'DES SR Désinfectant surfaces sans rinçage DAILYK PREMIUM -750ml","Unité",0,0,[]],"133295":["KLEAN'VITRES Nettoyant vitres DAILYK START - Spray 750ml","Unité",0,0,[]],"124048":["DETERQUAT DDM Super dégraissant désinfectant - Bidon 5L","Unité",0,0,[]],"132973":["Surchaussure visiteur bleue PE imperméable 25µ - 20X100 - Ct de 2000","Unité",0,0,[]],"936029":["charlotte à clip PLP 12g/m2 50cm","Unité",0,0,[]],"SACHTRAF":["1000 Sachets Transparents Brioche","Unité",0,0,[]],"888780":["CADRE OPERA 565 H35 INOX 365","Unité",0,0,[]],"403972":["Lavette non tissée ajourée vert grand format Paredes","Unité",0,0,[]],"246154":["Tablier jetable","Unité",0,0,[]],"606507":["SAC FD/CAISSE SOUFF.PEHD BLEU","Unité",0,0,[]],"0544":["bol papier bambou 1300 ml","bol papier bambou 1300 ml",0,0,[]],"28947":["Box de 2500 feuilles A4 80 g/m² blanc NAVIGATOR","Unité",0,0,[]],"024180":["BALAI DROIT 31 CM BLEU FIBRES MEDIUM,ALIMENTAIRE","Unité",0,0,[]],"PTR50001000SK5":["Moule pani-tourte  Fabrication artisanale - H 5 cm - Ø 20cm","Unité",0,0,[]],"390060":["Distributeur inox pour 3 boîtes de gants ou de mouchoirs Jurine","Unité",0,0,[]],"023750":["Mini brosse fibres dures alimentaire PLP 20,5cm bleu Vikan (1)","Unité",0,0,[]],"014061":["Spray Gun pour bidon de 5L Tampel","Unité",0,0,[]],"260345":["Gel hydroalcoolique Laboratoire Garcin Bactimains GHA 850 flacon de 500ml(Colis de 12 flacons de 500ml)","Unité",0,0,[]],"981540":["Housse de protection pour échelle double MB Pack GN2/1 transparente 770 x 1900 mm (Colis de 4 pochettes de 25)","Unité",0,1,[]],"939411":["Charlotte ronde PLP 12g/m² blanc Ø50cm Paredes","Unité",0,0,[]],"802005":["Sacs poubelle 30L noir 30µ lien classique Paredes (Colis de 15 rouleaux de 50)","Unité",0,0,[]],"E8772":["Moule & sachet Panettone BAS","Unité",0,0,["Carton de 100 unités"]],"E8773":["Moule & Sachet Panetonne HAUT","Unité",0,0,["Carton de 100 unités"]],"987320":["blouse plp 40g blanc L","blouse plp 40g blanc L",0,0,[]],"REJ-0102-020(sku:10410040200)":["bac de rétention avec grille - 30l - 805x405x155mm","Unité",0,0,[]],"29070":["HOUSSE JETABLE PM P/100 - 851281 (page :501)","Unité",0,0,[]],"PC800600-00":["Grille inox 800*600 / 2 arrêts sur 600 mm","Unité",0,0,[]],"PHC-8301-050(sku:10215070500)":["palette hygiene - 1200x800x157 mm - 3 semelles - ultra-hygienic","Unité",0,0,[]],"0742":["MOULES RECTANGULAIRE golden","MOULES RECTANGULAIRE golden",0,0,[]],"023680":["Grattoir a main100 mm bleu lame inox (colis de 1)","Unité",0,0,[]],"0750":["Boite Carty 75cl (par 10 boites) en précommande","Boite Carty 75cl (par 10 boites)",0,0,[]],"0751":["Boite Carty 135cl (par 10 boites) en précommande","Boite Carty 135cl (par 10 boites) en précommande",0,0,[]],"Cartons pliable":["BP18","Unité",0,0,[]],"FEMN15B":["Film étirable blanc opaque","Unité",0,0,[]],"ADPABDG50100":["Ruban adhésif bande de garantis","Unité",0,0,[]],"FEMN17N":["Film étirable noir opaque","Unité",0,0,[]],"0795":["Grignette® ERGO Scaritech - Sachet de 10","Unité",0,0,[]],"0799":["B.INT GLACE BL N2 1/2L 10X10X8","B.INT GLACE BL N2 1/2L 10X10X8",0,0,[]],"SMPR19":["MLE 190x85 H55 PAPIER GOLDEN","Unité",0,0,[]],"0804":["Mocassin de sécurité Bicap Cassini S3 SRC noir pointure 42","Unité",0,0,[]],"0805":["Mocassin de sécurité Bicap Cassini S3 SRC noir pointure 45","Unité",0,0,[]],"0806":["Mocassin de sécurité Bicap Cassini S3 SRC noir pointure 41","Unité",0,0,[]],"0807":["Nettoyant Lavage et rinçage machine Ecocert Paredes Lava 2in1 bidon de 5L ( carton de 2 )","Unité",0,0,[]],"0821":["Boîte pâtisserie fenêtre","Unité",0,0,[]],"0822":["Det&Rinse ULTRAPLUS Paredes","Unité",0,0,[]],"024425":["Brosse à jante à passage d'eau fibres souples 24cm Vikan","Unité",0,0,[]],"010106":["Nettoyant vaisselle machine eau douce Paredes Access bidon de 5L (2 bidons)","Nettoyant vaisselle machine eau douce Paredes Access bidon de 5L",0,0,[]],"010325":["Liquide de rinçage vaisselle machine toutes eaux Paredes Access bidon de 5L (2 bidons)","Liquide de rinçage vaisselle machine toutes eaux Paredes Access bidon de 5L",0,0,[]]};
 const BL_LOCS = ["Entrepôt", "Économat", "CF positive - Emballage", "CF positive - Expédition", "CF positive - Matières premières", "CF positive - Tourage", "Atelier", "CF négative - Boulangerie", "CF négative - Pâtisserie", "Congélateurs - Matières premières"];
@@ -1529,7 +1540,7 @@ function blFermer(){
   $("#bl-open-l").textContent = "Bilan";
   render();
 }
-/* Après « Valider » : la saisie du jour vient d'entrer dans le classeur, on
+/* Après « Envoyer » : la saisie du jour vient d'entrer dans le classeur, on
    relit les trois derniers jours et on montre le bilan rempli. */
 function blApresValidation(n){
   blCharge = null;
@@ -1593,7 +1604,7 @@ const blZonesSelect = () => { $("#bl-fz").innerHTML = `<option value="">Toutes l
 
 
 /* ---------- validation dans Hello Harel (même relais que l'inventaire MP) ----------
-   « Valider » : comptage enregistré au classeur, puis envoyé en BROUILLON d'inventaire HH
+   « Envoyer » : comptage enregistré au classeur, puis envoyé en BROUILLON d'inventaire HH
    (zone CONSO). Quantités en pièces ; produits sans code HH ou dont l'unité HH est encore
    un colis : non envoyés, listés. Un brouillon précédent du même jour est annulé et remplacé. */
 const HHW = {url: "https://inventaire-mp-hh.paul-5af.workers.dev", token: "bf30b62e7435b2f81745364f"};
@@ -1618,7 +1629,7 @@ async function validerHH(){
   b.disabled = false; b.textContent = txt;
   let d = document.getElementById("dhh"); if (!d){ d = document.createElement("dialog"); d.id = "dhh"; document.body.appendChild(d); }
   d.onclick = e => { if (e.target.id === "hh-ok") d.close(); };
-  if (!r.ok){ d.innerHTML = `<div class="dlg"><h2>Envoi à Hello Harel refusé</h2><p>${blEsc(r.erreur || "erreur")}. Le comptage est bien enregistré dans le classeur ; rien n'a été écrit dans Hello Harel. Réessayez avec « Valider ».</p><div class="actions"><button class="go" id="hh-ok">Fermer</button></div></div>`; d.showModal(); return; }
+  if (!r.ok){ d.innerHTML = `<div class="dlg"><h2>Envoi à Hello Harel refusé</h2><p>${blEsc(r.erreur || "erreur")}. Le comptage est bien enregistré dans le classeur ; rien n'a été écrit dans Hello Harel. Réessayez avec « Envoyer ».</p><div class="actions"><button class="go" id="hh-ok">Fermer</button></div></div>`; d.showModal(); return; }
   try { localStorage.setItem(cle, r.inventaire); } catch (e) {}
   const ign = [...(r.ignores || []).map(x => (produits.find(p => p.pid === x.pid)?.nom || x.pid) + " : " + x.motif), ...exclus];
   d.innerHTML = `<div class="dlg"><h2>Brouillon créé dans Hello Harel</h2><p>Inventaire n° ${r.inventaire} : ${r.produits} produit(s), ${r.lignesModifiees} ligne(s) modifiée(s). Il reste à le valider dans Hello Harel.</p>
@@ -1746,6 +1757,7 @@ Photos.init(() => { if (document.activeElement?.tagName !== "INPUT" && !document
   const s = await store.get("svc");
   service = (s === null || s === undefined) ? null : s;
   await load();
+  if (cfg.url && cfg.auto && Object.keys(state).length) queuePush();   // un échec d'une session précédente repart, au lieu d'afficher « Sheets relié »
   chargerDernier();
   if (service === null) openSvc();
   if (cfg.url) pullCatalogue(true);
