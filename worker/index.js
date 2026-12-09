@@ -78,6 +78,35 @@ async function idFournisseur(env, pid, nom) {
   return null;
 }
 
+/* Consommables : fournisseur à mettre sur une ligne de stock qui n'en a pas.
+ * Ordre : dernier arrivage du produit avec un fournisseur, sinon seul fournisseur du catalogue d'achat,
+ * sinon fournisseur préféré (★) du catalogue. null si rien de sûr. */
+let catalogue = null;   // { le, parProduit: Map(pid → [{ id, pref, prix }]) }
+async function catalogueAchat(env) {
+  if (catalogue && Date.now() - catalogue.le < 60 * 60_000) return catalogue.parProduit;
+  const parProduit = new Map();
+  for (let page = 1; page < 20; page++) {
+    const j = await hhJson(env, "/purchasing/catalog.json", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ _table_pagination: { page, count: 200 } }) });
+    for (const c of j.data) {
+      const pid = Number(String(c.links?.product?.name || "").match(/(\d+)$/)?.[1]); if (!pid || !c.supplier?.id) continue;
+      const L = parProduit.get(pid) || parProduit.set(pid, []).get(pid);
+      if (!L.some(s => s.id === c.supplier.id)) L.push({ id: c.supplier.id, pref: !!c._icons?.["supplier.displayName"], prix: c.baseUnitPrice });
+    }
+    if (j.data.length < 200) break;
+  }
+  catalogue = { le: Date.now(), parProduit };
+  return parProduit;
+}
+async function fournisseurParDefaut(env, pid) {
+  const j = await hhJson(env, `/stock/stock_items.json?product=${pid}`, { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ _table_pagination: { page: 1, count: 200, sort: "entryDate", order: "DESC" } }) });
+  const avec = j.data.filter(x => x.supplier).sort((a, b) => String(b.entryDate?.date).localeCompare(String(a.entryDate?.date)));
+  const C = (await catalogueAchat(env)).get(pid) || [];
+  for (const x of avec) { const id = Number(String(x.links?.supplier || "").match(/accounts\/(\d+)/)?.[1]); if (id) return { id, prix: C.find(s => s.id === id)?.prix }; }
+  if (C.length === 1) return C[0];
+  return C.find(s => s.pref) || null;
+}
+
 function valider(corps) {
   if (!corps || typeof corps !== "object") return "corps invalide";
   if (!/^\d{4}-\d{2}-\d{2}$/.test(corps.date || "")) return "date";
@@ -133,8 +162,19 @@ export default {
           const somme = new Map(); for (const x of p.parts) { const k = nomFour(x.f); somme.set(k, (somme.get(k) || 0) + x.q); }
           for (const [four, q] of somme) {
             let cible = L.filter(l => nomFour(l.supplier?.string) === four);
-            if (!four && L.length) cible = L.filter(l => l.supplier?.id === L.slice().sort((a, b) => (b.stu?.origin || 0) - (a.stu?.origin || 0))[0].supplier?.id);
-            const unite = (cible[0] || L[0]).handlingUnit;
+            if (!four && L.length) {   // pas de fournisseur donné : celui de la ligne la plus récente qui en a un (une ligne sans fournisseur n'a pas de prix)
+              const recents = L.slice().sort((a, b) => (b.stu?.origin || 0) - (a.stu?.origin || 0)), ref = recents.find(l => l.supplier?.id) || recents[0];
+              cible = L.filter(l => (l.supplier?.id ?? null) === (ref.supplier?.id ?? null));
+              if (!ref.supplier?.id && corps.zone === "CONSO") {   // aucune ligne avec fournisseur : on en crée une sur le fournisseur connu, les lignes sans fournisseur passent à 0
+                const f = await fournisseurParDefaut(env, p.pid).catch(() => null);
+                if (f) {
+                  const l0 = recents[0];
+                  items.push({ movement: null, product: p.pid, handlingUnit: l0.handlingUnit.id, location: l0.location.id, supplier: f.id, endValue: f.prix ?? l0.endValue ?? 0,
+                    endQuantity: q, endPackagings: q / (l0.handlingUnit.factor || 1), batchNumber: "", expirationDate: "", comment: `Appli MP ${corps.date} zone ${corps.zone} – fournisseur ajouté` });
+                  continue;
+                }
+              }
+            }
             if (cible.length) {
               cible.sort((a, b) => (b.stu?.origin || 0) - (a.stu?.origin || 0));
               cible.forEach((l, i) => { const it = brut(l); const v = i === 0 ? q : 0; it.endQuantity = v; it.endPackagings = v / (l.handlingUnit.factor || 1); it.comment = `Appli MP ${corps.date} zone ${corps.zone}${corps.who ? " – " + corps.who : ""}`; modifie.set(l.id, it); });
