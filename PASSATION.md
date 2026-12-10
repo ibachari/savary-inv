@@ -43,3 +43,5 @@ Aucun compte : la page est publique. Qui compte est saisi à chaque inventaire (
 
 ## Contact
 Ilyess Bachari (auteur) ; Clément Faure (n8n/RPA HH) ; Paul Jaffre (comptes Cloudflare/portail).
+
+- 10/12 : bouton « Non stocké » (icône carton barré) sur chaque ligne de compter.html. Drapeau `2000-01-01|NS<zone>|id` dans la table n8n (total 1 = non stocké, 0 = remis ; formats.reste = stock restant). Stock restant > 0 : le produit sort de la liste à compter et attend dans la puce « Non stockés » ; compté à 0 → supprimé de l'inventaire. Sans stock : supprimé directement. « Remettre » annule. Le catalogue (catalogue.js, feuille Produits) n'est pas modifié : la suppression vit dans la table. Test : `node tests/non-stocke.cjs` (écritures simulées).
