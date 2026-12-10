@@ -22,6 +22,7 @@
     <input class="search" id="q" type="search" placeholder="Rechercher un produit ou un code" aria-label="Rechercher">
     <button class="chip" id="rest" aria-pressed="false">Reste à compter</button>
     <button class="chip" id="arc" aria-pressed="false" hidden>À recompter <small id="arc-n"></small></button>
+    <button class="chip" id="nsf" aria-pressed="false" hidden>Non stockés <small id="ns-n"></small></button>
   </div>
   <div class="cats" id="cats"></div>
   <p class="etat" id="etat"></p>
@@ -149,7 +150,7 @@ const moisCourant = () => today().slice(0, 7);
 function listeMois(){ const L = []; let [a, m] = moisCourant().split("-").map(Number); for (let i = 0; i < 12; i++){ L.push(a + "-" + String(m).padStart(2, "0")); if (--m === 0){ m = 12; a--; } } return L; }
 
 /* ---------- état local ---------- */
-let S = {who: "", c: {}, pending: {}, inv: {}, cat: "", rest: false, arc: false};
+let S = {who: "", c: {}, pending: {}, inv: {}, cat: "", rest: false, arc: false, ns: false};
 /* « À recompter » : lignes AAAA-MM-01|R<zone>|id de la table (total 1 = à recompter, 0 = levé), posées par le responsable.
    Le repère disparaît tout seul dès qu'un comptage est saisi après lui. */
 let RC = {};
@@ -160,6 +161,16 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch
 const cles = () => (S.c[MOIS] ||= {});
 const fait = id => cles()[id]?.q != null;
 const cleTable = (m, id) => m + "-01|" + CFG.zone + "|" + id;
+
+/* « Non stocké » : lignes 2000-01-01|NS<zone>|id de la table (total 1 = non stocké, 0 = remis), communes à tous les appareils.
+   Le produit sort de la liste à compter. S'il reste du stock, il attend dans « Non stockés » ; dès que son stock est compté à 0
+   (ou s'il n'en avait plus), il est supprimé de l'inventaire. « Remettre » l'y fait revenir. */
+const NS_KEY = "inv-ns-v1:" + SEC;
+let NS = {}; try { NS = JSON.parse(localStorage.getItem(NS_KEY) || "{}"); } catch (e) {}
+const nonStocke = id => !!NS[id];
+const resteNS = id => { const n = NS[id]; if (!n) return null; const c = cles()[id]; return c?.q != null && (c.t || 0) > n.t ? c.q : n.reste; };
+const supprime = id => nonStocke(id) && !(resteNS(id) > 0);
+const ACTIFS = () => PROD.filter(p => !nonStocke(p.id));
 
 /* ---------- synchro (table n8n) ---------- */
 const appel = async (a, o) => (await fetch(SYNC.url + "?token=" + SYNC.token + "&a=" + a + "&q=" + encodeURIComponent(JSON.stringify(o)))).json();
@@ -208,18 +219,24 @@ async function lire(){
       let f = {}; try { f = JSON.parse(x.formats || "{}"); } catch (e) {}
       S.c[m][id] = {q: f._vide ? null : Number(x.total) || 0, col: f.col, ux: f.ux, who: x.compte_par, t, n: x.produit}; n++;
     }
-    const rcChange = JSON.stringify(rc) !== JSON.stringify(RC); if (m === MOIS) RC = rc;
+    let nsChange = false;
+    try { const r2 = await appel("lire", {date: "2000-01-01"}), ns = {};
+      for (const x of r2.rows || []){ const [d, z, ids] = x.cle.split("|"); if (d !== "2000-01-01" || z !== "NS" + CFG.zone || Number(x.total) !== 1) continue;
+        let f = {}; try { f = JSON.parse(x.formats || "{}"); } catch (e) {} ns[Number(ids)] = {t: Date.parse(x.maj) || 0, reste: Number(f.reste) || 0, qui: x.compte_par || ""}; }
+      if (JSON.stringify(ns) !== JSON.stringify(NS)){ NS = ns; nsChange = true; try { localStorage.setItem(NS_KEY, JSON.stringify(NS)); } catch (e) {} } } catch (e) {}
+    const rcChange = JSON.stringify(rc) !== JSON.stringify(RC) || nsChange; if (m === MOIS) RC = rc;
     save(); etatSync("enregistré", "ok"); if ((n || rcChange) && m === MOIS) rendre();   // reste « en attente » s'il y a des saisies non parties
   } catch (e) { etatSync(enAttente() ? "synchro en échec — gardé sur cet appareil" : "hors ligne", "err"); }
 }
 
 /* ---------- affichage ---------- */
 function majEtat(){
-  const n = PROD.filter(p => fait(p.id)).length, t = PROD.length;
+  const A = ACTIFS(), n = A.filter(p => fait(p.id)).length, t = A.length;
   $("#prog").style.width = (t ? n / t * 100 : 0) + "%";
-  const nrc = PROD.filter(p => aRecompter(p.id)).length; $("#arc").hidden = !nrc; $("#arc-n").textContent = nrc;
+  const nrc = A.filter(p => aRecompter(p.id)).length; $("#arc").hidden = !nrc; $("#arc-n").textContent = nrc;
+  const nns = PROD.length - A.length; $("#nsf").hidden = !nns && !S.ns; $("#ns-n").textContent = nns;
   const s = $("#etat").dataset;
-  $("#etat").innerHTML = `<span><b>${n} / ${t}</b> comptés en ${nomMois(MOIS).toLowerCase()}${(() => { const m = PROD.filter(manque).length; return m ? ` · <b class="rouge">${m} en manque</b>` : ""; })()}${(() => { const r = PROD.filter(p => aRecompter(p.id)).length; return r ? ` · <b class="rouge">${r} à recompter</b>` : ""; })()}</span><span class="sync ${s.s || ""}">${esc(s.t || "")}</span>`;
+  $("#etat").innerHTML = `<span><b>${n} / ${t}</b> comptés en ${nomMois(MOIS).toLowerCase()}${(() => { const m = A.filter(manque).length; return m ? ` · <b class="rouge">${m} en manque</b>` : ""; })()}${(() => { const r = nrc; return r ? ` · <b class="rouge">${r} à recompter</b>` : ""; })()}</span><span class="sync ${s.s || ""}">${esc(s.t || "")}</span>`;
 }
 function saisie(p){
   const c = cles()[p.id] || {};
@@ -234,31 +251,40 @@ const manque = p => { const q = cles()[p.id]?.q; return q != null && (q < 0 || q
 function meta(p){
   const c = cles()[p.id], ok = c?.q != null;
   const arr = p.arr ? (SEC === "pf" ? "Dernière fabrication " : "Dernier arrivage ") + dmy(p.arr) : (p.hors ? "Pas de fiche produit fini dans Hello Harel" : SEC === "pf" ? "Pas de fabrication connue" : "Aucun arrivage dans Hello Harel");
+  if (nonStocke(p.id)){ const r = resteNS(p.id), n = NS[p.id];
+    return `<span class="ns-etat">${r > 0 ? `Non stocké · reste ${fmt(r)} ${esc(p.u)} — supprimé quand le stock sera compté à 0` : "Supprimé de l'inventaire (plus de stock)"}</span><span class="pale">le ${dmy(new Date(n.t).toISOString().slice(0, 10))}${n.qui ? " par " + esc(n.qui) : ""}</span>`; }
   const carac = [p.carac, p.min ? "stock mini " + fmt(p.min) : ""].filter(Boolean).join(" · ");
   return `${carac ? `<span class="carac">${esc(carac)}</span>` : ""}<span class="${p.arr ? "" : "pale"}">${arr}</span>${ok ? `<span class="qui">✓ ${p.par ? fmt(c.q) + " u · " : ""}${esc(c.who || "")}</span>` : ""}${aRecompter(p.id) ? `<span class="bas">À recompter</span>${RC[p.id].motif ? `<span class="note">${esc(RC[p.id].motif)}</span>` : ""}` : ""}${manque(p) ? `<span class="bas">Manque : ${fmt(seuil(p) - c.q)} ${esc(p.u === "u" ? "u" : p.u)} sous le mini</span>` : ""}`;
 }
-const ligne = p => `<div class="row${fait(p.id) && !aRecompter(p.id) ? " ok" : ""}${manque(p) || aRecompter(p.id) ? " manque" : ""}" data-id="${p.id}"><div class="id"><div class="nm">${esc(p.n)}</div><div class="mt">${meta(p)}</div></div>${saisie(p)}</div>`;
+const ICONE_NS = `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z M3 7.5l9 4.5 9-4.5 M12 12v9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M3.5 3.5l17 17" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>`;
+const ligne = p => nonStocke(p.id)
+  ? `<div class="row ns-row${supprime(p.id) ? " suppr" : ""}" data-id="${p.id}"><div class="id"><div class="nm">${esc(p.n)}</div><div class="mt">${meta(p)}</div></div>${supprime(p.id) ? "" : saisie(p)}<button class="btn ghost remettre" data-remettre="${p.id}">Remettre</button></div>`
+  : `<div class="row${fait(p.id) && !aRecompter(p.id) ? " ok" : ""}${manque(p) || aRecompter(p.id) ? " manque" : ""}" data-id="${p.id}"><div class="id"><div class="nm">${esc(p.n)}</div><div class="mt">${meta(p)}</div></div>${saisie(p)}<button class="ns-btn" data-ns="${p.id}" title="Non stocké : retirer de l'inventaire" aria-label="Non stocké : retirer ${esc(p.n)} de l'inventaire">${ICONE_NS}</button></div>`;
 function visibles(){
   const q = norm($("#q").value).split(/\s+/).filter(Boolean);
-  return PROD.filter(p => (!S.cat || p.cat === S.cat || q.length) && (!S.rest || !fait(p.id) || aRecompter(p.id)) && (!S.arc || aRecompter(p.id)) && q.every(w => p.s_.includes(w)));
+  if (S.ns) return PROD.filter(p => nonStocke(p.id) && q.every(w => p.s_.includes(w))).sort((a, b) => supprime(a.id) - supprime(b.id) || NS[b.id].t - NS[a.id].t);
+  return ACTIFS().filter(p => (!S.cat || p.cat === S.cat || q.length) && (!S.rest || !fait(p.id) || aRecompter(p.id)) && (!S.arc || aRecompter(p.id)) && q.every(w => p.s_.includes(w)));
 }
 function rendre(){
-  const parCat = {}; PROD.forEach(p => { const x = parCat[p.cat] ||= {n: 0, f: 0}; x.n++; if (fait(p.id)) x.f++; });
+  const parCat = {}; ACTIFS().forEach(p => { const x = parCat[p.cat] ||= {n: 0, f: 0}; x.n++; if (fait(p.id)) x.f++; });
   if (S.cat && !parCat[S.cat]) S.cat = "";
-  $("#cats").innerHTML = `<button class="chip" data-c="" aria-pressed="${!S.cat}">Tout <small>${PROD.length}</small></button>` +
+  if (S.ns && !PROD.some(p => nonStocke(p.id))) S.ns = false;
+  $("#cats").hidden = S.ns;
+  $("#cats").innerHTML = `<button class="chip" data-c="" aria-pressed="${!S.cat}">Tout <small>${ACTIFS().length}</small></button>` +
     (SEC === "pf" ? Object.keys(parCat) : Object.keys(parCat).sort(ordreCat)).map(k => `<button class="chip${parCat[k].f === parCat[k].n ? " fini" : ""}" data-c="${esc(k)}" aria-pressed="${S.cat === k}">${esc(k)} <small>${parCat[k].f}/${parCat[k].n}</small></button>`).join("");
   $("#rest").setAttribute("aria-pressed", S.rest);
-  const nrc = PROD.filter(p => aRecompter(p.id)).length; if (!nrc) S.arc = false;
-  $("#arc").hidden = !nrc; $("#arc-n").textContent = nrc; $("#arc").setAttribute("aria-pressed", S.arc);
+  const nrc = ACTIFS().filter(p => aRecompter(p.id)).length; if (!nrc) S.arc = false;
+  $("#arc").hidden = !nrc; $("#arc-n").textContent = nrc; $("#arc").setAttribute("aria-pressed", S.arc); $("#nsf").setAttribute("aria-pressed", S.ns);
   majEtat();
   const L = visibles();
   if (!L.length) return $("#liste").innerHTML = `<p class="vide">${S.rest || S.arc ? "Tout est compté ici 👍" : "Aucun produit ne correspond."}</p>`;
+  if (S.ns) return $("#liste").innerHTML = `<p class="aide-ns">Produits retirés de l'inventaire. Ceux qui ont encore du stock restent ici jusqu'à ce qu'il soit compté à 0.</p><div class="list">${L.map(ligne).join("")}</div>`;
   let h = "", c0 = null;
   for (const p of L){ if (p.cat !== c0){ h += (c0 !== null ? "</div>" : "") + `<h2 class="sec">${esc(p.cat)}</h2><div class="list">`; c0 = p.cat; } h += ligne(p); }
   $("#liste").innerHTML = h + "</div>";
 }
 function majLigne(id){
-  const p = PID()[id], el = document.querySelector(`.row[data-id="${id}"]`); if (!p || !el) return rendre();
+  const p = PID()[id], el = document.querySelector(`.row[data-id="${id}"]`); if (!p || !el || nonStocke(id)) return rendre();
   el.classList.toggle("ok", fait(id) && !aRecompter(id)); el.classList.toggle("manque", manque(p) || aRecompter(id)); el.querySelector(".mt").innerHTML = meta(p); majEtat();
   const cat = PROD.filter(x => x.cat === p.cat), b = document.querySelector(`#cats [data-c="${CSS.escape(p.cat)}"]`);
   if (b){ const n = cat.filter(x => fait(x.id)).length; b.querySelector("small").textContent = n + "/" + cat.length; b.classList.toggle("fini", n === cat.length); }
@@ -267,7 +293,9 @@ function poser(id, v){
   if (!S.who) demanderQui();
   const p = PID()[id], c = {...(cles()[id] || {}), ...v, who: S.who, t: Date.now()}; delete c.pu;   // nouveau comptage : prix du jour
   if (p.par){ const col = c.col, ux = c.ux; c.q = col == null && ux == null ? null : (col || 0) * p.par + (ux || 0); }
-  cles()[id] = c; envoyer(id); majLigne(id);
+  cles()[id] = c; envoyer(id);
+  if (nonStocke(id) && c.q != null){ const etait = supprime(id); marquerNS(p, c.q); if (!etait && !(c.q > 0)) toast(`« ${p.n} » : plus de stock, supprimé de l'inventaire`); }
+  majLigne(id);
 }
 const lu = v => { v = String(v).trim().replace(",", "."); return v === "" ? null : Math.max(0, Number(v) || 0); };
 $("#liste").addEventListener("change", e => { const d = e.target.dataset, id = Number(d.q || d.col || d.ux); if (!id) return;
@@ -276,8 +304,57 @@ $("#liste").addEventListener("keydown", e => { if (e.key !== "Enter" || e.target
   const I = [...document.querySelectorAll("#liste input")], i = I.indexOf(e.target); e.target.blur(); (I[i + 1] || e.target).focus(); });
 $("#cats").onclick = e => { const b = e.target.closest("[data-c]"); if (!b) return; S.cat = b.dataset.c; save(); rendre(); window.scrollTo({top: 0}); };
 $("#rest").onclick = () => { S.rest = !S.rest; save(); rendre(); };
+$("#nsf").onclick = () => { S.ns = !S.ns; if (S.ns){ S.arc = false; S.rest = false; } save(); rendre(); window.scrollTo({top: 0}); };
 $("#arc").onclick = () => { S.arc = !S.arc; if (S.arc) S.cat = ""; save(); rendre(); window.scrollTo({top: 0}); };
 $("#q").oninput = rendre;
+
+/* ---------- non stocké ---------- */
+async function ecrireNS(p, on, reste){
+  const r = await appel("ecrire", {cle: "2000-01-01|NS" + CFG.zone + "|" + p.id, date: "2000-01-01", zone: "NS" + CFG.zone, produit_id: p.id, produit: p.n, code: p.c || "",
+    formats: JSON.stringify({reste: reste || 0, hh: p.hh || 0}), vrac: 0, total: on ? 1 : 0, unite: p.u || "", lot: "", dlc: "", compte_par: S.who, maj: new Date().toISOString()});
+  if (!r.ok) throw new Error(r.motif || "refus du serveur");
+}
+const garderNS = () => { try { localStorage.setItem(NS_KEY, JSON.stringify(NS)); } catch (e) {} };
+async function marquerNS(p, reste){   // pose ou met à jour le drapeau (reste = stock encore présent)
+  const avant = NS[p.id]; NS[p.id] = {t: Date.now(), reste: reste || 0, qui: S.who}; garderNS(); rendre();
+  try { await ecrireNS(p, true, reste); return true; }
+  catch (e) { if (avant) NS[p.id] = avant; else delete NS[p.id]; garderNS(); rendre(); toast("Pas enregistré (réseau) : réessayez"); return false; }
+}
+async function dernierStock(p){   // comptage du mois, sinon le plus récent des 6 mois précédents
+  for (const m of listeMois().slice(0, 7)){
+    if (m < MOIS) { const loc = (S.c[m] || {})[p.id]; if (loc?.q != null) return {q: loc.q, m};
+      try { const r = await appel("lire", {date: m + "-01"}); const x = (r.rows || []).find(x => x.cle === cleTable(m, p.id)); if (x){ let f = {}; try { f = JSON.parse(x.formats || "{}"); } catch (e) {} if (!f._vide) return {q: Number(x.total) || 0, m}; } } catch (e) {} }
+    else if (m === MOIS){ const c = cles()[p.id]; if (c?.q != null) return {q: c.q, m}; }
+  }
+  return null;
+}
+async function retirer(id){
+  const p = PID()[id]; if (!p) return;
+  if (!S.who) return demanderQui();
+  const b = document.querySelector(`[data-ns="${id}"]`); if (b) b.disabled = true;
+  const st = await dernierStock(p); if (b) b.disabled = false;
+  const reste = st?.q > 0 ? st.q : 0, quand = st ? (st.m === MOIS ? "compté ce mois-ci" : "dernier comptage : " + nomMois(st.m).toLowerCase()) : "";
+  let d = $("#dlg-ns"); if (!d){ d = document.createElement("dialog"); d.id = "dlg-ns"; document.body.appendChild(d); }
+  d.innerHTML = reste > 0
+    ? `<h2>Produit non stocké ?</h2><p><b>${esc(p.n)}</b></p><p>Il reste <b>${fmt(reste)} ${esc(p.u)}</b> en stock (${quand}).</p><p>Il sort de la liste à compter et attend dans « Non stockés » : il sera supprimé dès que son stock sera compté à 0.</p>
+       <div class="bar ns-bar"><button class="btn" id="ns-retirer">Retirer de l'inventaire</button><button class="btn ghost" id="ns-vide">Le stock est épuisé : supprimer</button><button class="btn ghost" id="ns-non">Annuler</button></div>`
+    : `<h2>Supprimer de l'inventaire ?</h2><p><b>${esc(p.n)}</b></p><p>${st ? `Plus de stock (${quand}).` : "Aucun stock compté pour ce produit."} Il est supprimé de l'inventaire.</p><p>Il reste récupérable depuis « Non stockés » → « Remettre ».</p>
+       <div class="bar ns-bar"><button class="btn" id="ns-suppr">Supprimer</button><button class="btn ghost" id="ns-non">Annuler</button></div>`;
+  d.showModal();
+  d.onclick = async e => {
+    const t = e.target.id; if (!/^ns-/.test(t)) return; d.close(); if (t === "ns-non") return;
+    if (t === "ns-vide"){ if (await marquerNS(p, 0)) poser(id, p.par ? {col: 0, ux: 0} : {q: 0}); }
+    else if (await marquerNS(p, t === "ns-retirer" ? reste : 0)) toast(t === "ns-retirer" ? `« ${p.n} » retiré : à supprimer quand le stock sera à 0` : `« ${p.n} » supprimé de l'inventaire`);
+  };
+}
+async function remettre(id){
+  const p = PID()[id], avant = NS[id]; if (!p || !avant) return;
+  delete NS[id]; garderNS(); rendre();
+  try { await ecrireNS(p, false, 0); toast(`« ${p.n} » remis dans l'inventaire`); }
+  catch (e) { NS[id] = avant; garderNS(); rendre(); toast("Pas enregistré (réseau) : réessayez"); }
+}
+$("#liste").addEventListener("click", e => { const b = e.target.closest("[data-ns],[data-remettre]"); if (!b) return;
+  if (b.dataset.ns) retirer(Number(b.dataset.ns)); else remettre(Number(b.dataset.remettre)); });
 
 function remplirMois(){
   $("#mois").innerHTML = listeMois().map(m => `<option value="${m}">${nomMois(m)}${m === moisCourant() ? " (en cours)" : ""}</option>`).join("");
