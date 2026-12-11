@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Inventaire — Maison Savary</title>
 <link rel="icon" type="image/png" sizes="32x32" href="brand/favicon-32.png">
-<link rel="stylesheet" href="savary.css">
+<link rel="stylesheet" href="savary.css?v=2">
 </head>
 <body>
 <header class="head">
@@ -18,6 +18,7 @@
   <div class="prog"><i id="prog"></i></div>
 </header>
 <main class="wrap">
+  <p class="rappel" id="rappel" role="status" hidden></p>
   <div class="outils">
     <input class="search" id="q" type="search" placeholder="Rechercher un produit ou un code" aria-label="Rechercher">
     <button class="chip" id="rest" aria-pressed="false">Reste à compter</button>
@@ -52,6 +53,7 @@ const HHW = {url: "https://inventaire-mp-hh.paul-5af.workers.dev", token: "bf30b
 const CO = {url: "https://script.google.com/macros/s/AKfycbzIhPZnwo3rPl2dNxVK0VTRii2EiRQEtt68mEFoLvzm3RilfeI3WRfo79ZNUx-vvQhG/exec", token: "553171"};
 const SLACK_CO = "https://n8n.srv994189.hstgr.cloud/webhook/inventaire-emballage-4c81f2ae";
 const KEY = "inv-mois-v1:" + SEC;
+const RAPPEL = "https://n8n.srv994189.hstgr.cloud/webhook/inventaire-rappel";   // état du rappel mensuel (workflow n8n en lecture seule)
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
@@ -374,6 +376,28 @@ function demanderQui(){
 const majQui = () => $("#who").textContent = S.who ? S.who : "Qui compte ?";
 $("#who").onclick = demanderQui;
 
+/* ---------- rappel mensuel (consommables) ----------
+   Bandeau discret à partir de l'échéance (le 25) tant que l'inventaire du mois n'est pas envoyé.
+   « Envoyé » = lignes du mois dans le classeur (lu par le workflow n8n), jamais les simples comptages. */
+const RKEY = "inv-rappel-v1";
+const lireRappel = () => { try { const c = JSON.parse(localStorage.getItem(RKEY) || "{}"); return c.mois === moisCourant() ? c : {mois: moisCourant()}; } catch (e) { return {mois: moisCourant()}; } };
+function afficherRappel(c){
+  const el = $("#rappel"), r = c.r;
+  el.hidden = !(r?.aFaire && !c.fait); if (el.hidden) return;
+  const m = nomMois(c.mois).toLowerCase(), prevu = dmy(r.echeance);
+  el.classList.toggle("retard", !!r.retard);
+  el.innerHTML = r.retard ? `<b>Inventaire de ${esc(m)} en retard</b> (prévu le ${esc(prevu)}) : comptez les produits puis appuyez sur « Envoyer ».`
+    : `<b>Inventaire de ${esc(m)} à faire</b> : comptez les produits puis appuyez sur « Envoyer ».`;
+}
+async function majRappel(){
+  if (SEC !== "co") return;
+  const c = lireRappel(); afficherRappel(c); if (c.fait) return;
+  try { const r = await (await fetch(RAPPEL + "?t=" + Date.now())).json();
+    if (r?.mois === c.mois){ c.r = r; c.fait = !!r.fait; try { localStorage.setItem(RKEY, JSON.stringify(c)); } catch (e) {} } } catch (e) {}
+  afficherRappel(c);
+}
+function rappelEnvoye(){ const c = lireRappel(); c.fait = true; try { localStorage.setItem(RKEY, JSON.stringify(c)); } catch (e) {} afficherRappel(c); }
+
 /* ---------- validation ---------- */
 function dialogue(html){ let d = $("#dlg-hh"); if (!d){ d = document.createElement("dialog"); d.id = "dlg-hh"; document.body.appendChild(d); } d.innerHTML = html; d.onclick = e => { if (e.target.id === "hh-ok") d.close(); }; d.showModal(); }
 async function classeurConso(date, L){   // mêmes lignes qu'avant : classeur Google + annonce #prod-emballage
@@ -394,7 +418,7 @@ async function valider(){
   if (!confirm(`Inventaire ${CFG.titre.toLowerCase()} de ${nomMois(MOIS).toLowerCase()} : ${L.length} produit(s) comptés.\n\nUn brouillon d'inventaire daté du ${dmy(date)} sera créé dans Hello Harel (rien n'y est validé).` + (sans.length ? `\n${sans.length} produit(s) sans fiche Hello Harel ne partiront pas.` : ""))) return;
   await vider();
   const b = $("#valider"), txt = b.textContent; b.disabled = true; b.textContent = "Envoi…";
-  let co = null; if (SEC === "co") co = await classeurConso(date, L);
+  let co = null; if (SEC === "co"){ co = await classeurConso(date, L); if (co?.ok && MOIS === moisCourant()) rappelEnvoye(); }
   const parPid = new Map(); for (const p of envoi) parPid.set(p.hh, {pid: p.hh, nom: (p.c ? p.c + " - " : "") + p.n, q: (parPid.get(p.hh)?.q || 0) + cles()[p.id].q * (p.f || 1) / (p.hhColis ? p.uc : 1)});   // unité HH = colis : unités ÷ colisage
   const produits = [...parPid.values()].map(x => ({pid: x.pid, nom: x.nom, parts: [{f: "", q: Math.round(x.q * 1000) / 1000}]}));
   let r; try { r = produits.length ? await (await fetch(HHW.url, {method: "POST", headers: {"Content-Type": "text/plain"}, body: JSON.stringify({token: HHW.token, date, zone: CFG.hh, who: S.who, produits, precedent: S.inv[MOIS] || null})})).json() : {ok: false, erreur: "aucun produit avec une fiche Hello Harel"}; }
@@ -413,7 +437,7 @@ $("#reessayer").onclick = async () => { const b = $("#reessayer"); b.disabled = 
 
 (async () => {
   remplirMois(); majQui();
-  await charger(); rendre(); vider(); lire();
+  await charger(); rendre(); vider(); lire(); majRappel();
   window.addEventListener("online", vider);
   setInterval(() => { if (document.visibilityState === "visible"){ if (!S.pending || !Object.keys(S.pending).length) lire(); vider(); } }, 30000);
 })();

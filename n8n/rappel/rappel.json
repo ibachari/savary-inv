@@ -1,0 +1,213 @@
+{
+  "name": "Inventaire — rappel mensuel des consommables (lecture seule)",
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Paris",
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "nodes": [
+    {
+      "id": "r1",
+      "name": "Jours ouvrés 9 h",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 9 * * 1-5"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "r2",
+      "name": "État pour l'app",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        220
+      ],
+      "webhookId": "7ea0313e-1585-47ba-a38a-33503f45d2a8",
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "inventaire-rappel",
+        "responseMode": "lastNode",
+        "responseData": "firstEntryJson",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      }
+    },
+    {
+      "id": "r3",
+      "name": "Décider",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "/* Rappel d'inventaire mensuel des consommables — nœud « Décider » du workflow\n   « Inventaire — rappel mensuel (lecture seule) ». Deux entrées :\n   - la planification (lun→ven 9 h, Paris) : décide s'il faut un rappel ou une relance dans #prod-emballage ;\n   - le webhook GET inventaire-rappel : état pour le bandeau de l'app (n'envoie JAMAIS rien sur Slack).\n     ?date=AAAA-MM-JJ&essai=1[&rappel=ISO][&relance=ISO] = exécution à blanc de la décision planifiée à cette date.\n\n   Règles (vote du jury, 11/12/2026) :\n   - échéance fixe : le JOUR_ECHEANCE de chaque mois (pas de cadence devinée) ;\n   - « déjà fait » = lignes du mois dans l'onglet Inventaires du classeur, c.-à-d. un vrai appui sur « Envoyer »\n     des consommables. JAMAIS les comptages de la table n8n (ils sont synchronisés à chaque saisie) ;\n   - au plus un rappel et une relance par mois : marqueur dans la mémoire du workflow, posé APRÈS un envoi réussi\n     (nœud « Marquer »), vérifié ici avant chaque envoi. Seule la planification écrit cette mémoire ;\n   - rien le week-end ni les jours fériés ;\n   - lecture seule : le classeur et la table ne sont que lus, rien n'est écrit dans Hello Harel. */\nconst JOUR_ECHEANCE = 25;\nconst CANAL = 'prod-emballage';\nconst LIEN = 'https://ibachari.github.io/savary-inv/compter.html?s=co';\nconst CLASSEUR = 'https://script.google.com/macros/s/AKfycbzIhPZnwo3rPl2dNxVK0VTRii2EiRQEtt68mEFoLvzm3RilfeI3WRfo79ZNUx-vvQhG/exec';\nconst JETON_CLASSEUR = '553171';\nconst TABLE = 'https://n8n.srv994189.hstgr.cloud/webhook/inventaire-mp';\nconst JETON_TABLE = '6479e2122ab6';\nconst MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];\n\nconst entree = $input.first().json;\nconst webhook = entree.query !== undefined;\nconst q = entree.query || {};\nconst simule = webhook && /^\\d{4}-\\d{2}-\\d{2}$/.test(q.date || '');\nconst essai = webhook && q.essai === '1';\nconst auj = simule ? q.date : $now.setZone('Europe/Paris').toISODate();\nconst maintenant = simule ? Date.parse(auj + 'T09:00:00+01:00') : $now.toMillis();\nconst mois = auj.slice(0, 7), jour = Number(auj.slice(8, 10));\nconst nomMois = MOIS[Number(mois.slice(5)) - 1];\nconst echeance = `${mois}-${String(JOUR_ECHEANCE).padStart(2, '0')}`;\nconst dmy = (iso) => iso.slice(8, 10) + '/' + iso.slice(5, 7);\n\n/* Jours fériés (France métropolitaine) : fixes + dépendant de Pâques. */\nfunction feries(an) {\n  const a = an % 19, b = Math.floor(an / 100), c = an % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25),\n    g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4,\n    l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451),\n    mo = Math.floor((h + l - 7 * m + 114) / 31), jo = ((h + l - 7 * m + 114) % 31) + 1;\n  const paques = Date.UTC(an, mo - 1, jo), j = (n) => new Date(paques + n * 864e5).toISOString().slice(0, 10);\n  return new Set([`${an}-01-01`, j(1), `${an}-05-01`, `${an}-05-08`, j(39), j(50), `${an}-07-14`, `${an}-08-15`, `${an}-11-01`, `${an}-11-11`, `${an}-12-25`]);\n}\nconst dow = new Date(auj + 'T12:00:00Z').getUTCDay();\nconst ouvre = dow !== 0 && dow !== 6 && !feries(Number(auj.slice(0, 4))).has(auj);\n\n/* Mémoire persistante (marqueurs). Les exécutions du webhook la lisent sans jamais la modifier. */\nconst memoire = $getWorkflowStaticData('global');\nconst reel = webhook ? (memoire.mois || {})[mois] || {} : ((memoire.mois ||= {})[mois] ||= {});\nconst marques = essai ? {rappel: q.rappel || null, relance: q.relance || null, fait: null} : reel;\n\nconst http = (url) => this.helpers.httpRequest({url, json: true, timeout: 30000});\n\n/* « Déjà fait » : une ligne du mois dans l'onglet Inventaires du classeur (écrite par « Envoyer »). */\nasync function consoEnvoyee() {\n  if (marques.fait) return {fait: true, date: marques.fait};\n  const jours = [];\n  for (let d = 1; d <= jour; d++) jours.push(`${mois}-${String(d).padStart(2, '0')}`);\n  let trouve = null;\n  for (let i = 0; i < jours.length && !trouve; i += 12) {   // par paquets : Apps Script limite les exécutions simultanées\n    const lots = await Promise.all(jours.slice(i, i + 12).map(async (d) => {\n      const r = await http(`${CLASSEUR}?action=inventaire&token=${JETON_CLASSEUR}&date=${d}`);\n      if (!r || r.ok !== true) throw new Error(`classeur illisible pour le ${d} : ${(r && r.error) || 'réponse vide'}`);\n      return (r.lignes || []).length ? d : null;\n    }));\n    trouve = lots.find(Boolean) || null;\n  }\n  return {fait: !!trouve, date: trouve};\n}\n\n/* Pour info : ce qui est compté ce mois-ci en matières premières et produits finis (clé AAAA-MM-01 de la table). */\nasync function autresVolets() {\n  try {\n    const r = await http(`${TABLE}?token=${JETON_TABLE}&a=lire&q=${encodeURIComponent(JSON.stringify({date: mois + '-01'}))}`);\n    const n = {MMP: 0, MPF: 0};\n    for (const x of r.rows || []) {\n      const [d, z] = String(x.cle || '').split('|');\n      if (d !== mois + '-01' || !(z in n)) continue;\n      let f = {}; try { f = JSON.parse(x.formats || '{}'); } catch (e) {}\n      if (!f._vide) n[z]++;\n    }\n    const t = (k) => n[k] ? `${n[k]} produit${n[k] > 1 ? 's' : ''} compté${n[k] > 1 ? 's' : ''}` : '*rien de compté*';\n    return {mp: n.MMP, pf: n.MPF, texte: `Pour info, en ${nomMois} : matières premières ${t('MMP')}, produits finis ${t('MPF')}.`};\n  } catch (e) { return {mp: null, pf: null, texte: ''}; }\n}\n\nconst etat = {mois, echeance, jour: auj, ouvre, rappel: marques.rappel || null, relance: marques.relance || null};\nif (jour < JOUR_ECHEANCE) return [{json: {...etat, poster: false, aFaire: false, motif: `échéance le ${dmy(echeance)}`}}];\n\nconst conso = await consoEnvoyee();\nif (conso.fait) {\n  if (!webhook && !reel.fait) reel.fait = conso.date;\n  return [{json: {...etat, poster: false, aFaire: false, fait: true, envoyeLe: conso.date, motif: 'inventaire des consommables déjà envoyé ce mois-ci'}}];\n}\nconst retard = !!marques.rappel || jour > JOUR_ECHEANCE;\n\n/* Bandeau de l'app : état seulement. */\nif (webhook && !essai) return [{json: {...etat, poster: false, aFaire: true, fait: false, retard}}];\n\n/* Décision planifiée (ou son essai à blanc). */\nconst refus = (motif) => [{json: {...etat, poster: false, aFaire: true, fait: false, motif}}];\nif (!ouvre) return refus('week-end ou jour férié');\nlet type;\nif (!marques.rappel) type = 'rappel';\nelse if (!marques.relance && maintenant - Date.parse(marques.rappel) >= 23 * 3600e3) type = 'relance';\nelse return refus(marques.relance ? 'rappel et relance déjà envoyés ce mois-ci' : 'relance prévue 24 h après le rappel');\n\nconst autres = await autresVolets();\nconst lien = `<${LIEN}|Ouvrir l'inventaire des consommables>`;\nconst texte = (type === 'rappel'\n  ? [`:clipboard: *Inventaire des consommables de ${nomMois} à faire*`,\n     `C'est le jour prévu (le ${JOUR_ECHEANCE} du mois) et rien n'a encore été envoyé. Comptez les produits puis appuyez sur « Envoyer ».`]\n  : [`:warning: *Relance : l'inventaire des consommables de ${nomMois} n'est toujours pas envoyé*`,\n     `Rappel du ${dmy(marques.rappel.slice(0, 10))} resté sans suite. Comptez les produits puis appuyez sur « Envoyer ».`]\n).concat([lien, autres.texte].filter(Boolean)).join('\\n');\n\nreturn [{json: {...etat, poster: !essai, essai, type, aFaire: true, fait: false, channel: CANAL, texte}}];\n"
+      }
+    },
+    {
+      "id": "r4",
+      "name": "Envoyer sur Slack ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        460,
+        100
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.poster }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "r5",
+      "name": "Poster dans #prod-emballage",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        680,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "Y363bYdntvl2Y5Fd",
+          "name": "Slack Savary Bot"
+        }
+      },
+      "parameters": {
+        "method": "POST",
+        "url": "https://slack.com/api/chat.postMessage",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ channel: $json.channel, text: $json.texte, username: \"Inventaire emballages\", icon_emoji: \":clipboard:\", unfurl_links: false }) }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "r6",
+      "name": "Marquer",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        900,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "/* Après l'envoi Slack : pose le marqueur du mois (rappel ou relance) SEULEMENT si Slack a accepté le message.\n   Slack répond 200 même en cas de refus (ok:false, ex. not_in_channel) : on échoue alors bruyamment, sans marqueur,\n   et la planification retentera le prochain jour ouvré. */\nconst r = $input.first().json;\nconst d = $('Décider').first().json;\nif (r.ok !== true) throw new Error(`Slack a refusé le ${d.type} : ${r.error || 'réponse inattendue'}`);\nconst memoire = $getWorkflowStaticData('global');\nmemoire.mois = memoire.mois || {};\nmemoire.mois[d.mois] = memoire.mois[d.mois] || {};\nmemoire.mois[d.mois][d.type] = new Date().toISOString();\nfor (const k of Object.keys(memoire.mois).sort().slice(0, -3)) delete memoire.mois[k];   // on garde 3 mois\nreturn [{json: {envoye: d.type, mois: d.mois, le: memoire.mois[d.mois][d.type]}}];\n"
+      }
+    },
+    {
+      "id": "r7",
+      "name": "Rien à envoyer",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        680,
+        220
+      ],
+      "parameters": {}
+    }
+  ],
+  "connections": {
+    "Jours ouvrés 9 h": {
+      "main": [
+        [
+          {
+            "node": "Décider",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "État pour l'app": {
+      "main": [
+        [
+          {
+            "node": "Décider",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Décider": {
+      "main": [
+        [
+          {
+            "node": "Envoyer sur Slack ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Envoyer sur Slack ?": {
+      "main": [
+        [
+          {
+            "node": "Poster dans #prod-emballage",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Rien à envoyer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Poster dans #prod-emballage": {
+      "main": [
+        [
+          {
+            "node": "Marquer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}
